@@ -63,9 +63,14 @@ backend/
 │   ├── aplicacion.ts
 │   └── servidor.ts
 ├── .env.example
+├── DOCUMENTACION.md
 ├── package.json
 └── tsconfig.json
 ```
+
+## Documentación
+
+Consultar **[DOCUMENTACION.md](./DOCUMENTACION.md)** para conocer la arquitectura, las convenciones, el flujo de trabajo y una guía explicada de los comandos de Prisma.
 
 ## Convenciones
 

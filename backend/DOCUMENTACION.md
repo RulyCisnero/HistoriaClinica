@@ -1,0 +1,364 @@
+# Documentación técnica del backend — Historia Clínica
+
+> Documento vivo del proyecto. Se actualizará a medida que incorporemos módulos, decisiones de arquitectura, modelos y endpoints.
+
+## 1. Objetivo
+
+El backend proporciona la API y la persistencia del sistema de gestión del consultorio compartido por dos profesionales: Urología y Reumatología.
+
+El sistema debe mantener separados los registros de cada profesional. Una misma persona puede estar registrada por ambos médicos, pero cada registro, sus antecedentes, consultas, turnos y documentos pertenecen al profesional que lo creó.
+
+Esta aplicación todavía está en desarrollo. No cargar información clínica real hasta completar y revisar los controles de seguridad, privacidad, auditoría y operación.
+
+## 2. Tecnologías
+
+| Tecnología | Uso |
+|---|---|
+| Node.js 22+ | Entorno de ejecución |
+| Express 5 | Servidor HTTP y API REST |
+| TypeScript | Tipado estricto |
+| PostgreSQL / Neon | Base de datos relacional |
+| Prisma ORM 6 | Modelado, consultas y migraciones |
+| Zod | Validación de configuración y datos de entrada |
+| Helmet | Cabeceras HTTP de seguridad |
+| CORS | Control de orígenes habilitados |
+| Supabase Storage (previsto) | Archivos privados PDF e imágenes |
+
+No utilizaremos microservicios. La solución será un monolito modular: una API desplegable, con módulos y responsabilidades separados.
+
+## 3. Arquitectura y responsabilidades
+
+La estructura seguirá una separación por módulos y capas:
+
+- **Rutas:** declaran los endpoints y sus middlewares.
+- **Controladores:** traducen HTTP a llamadas de aplicación y construyen respuestas. No contienen reglas de negocio ni consultas directas a Prisma.
+- **Servicios:** contienen reglas del negocio y coordinan operaciones.
+- **Repositorios:** encapsulan el acceso a datos mediante Prisma.
+- **Esquemas:** validan parámetros, query strings y cuerpos de solicitudes.
+- **Tipos:** describen contratos y tipos propios del módulo.
+
+Estructura objetivo:
+
+```text
+backend/
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/
+├── src/
+│   ├── configuracion/
+│   ├── modulos/
+│   │   ├── autenticacion/
+│   │   ├── medicos/
+│   │   ├── pacientes/
+│   │   ├── turnos/
+│   │   ├── agendas/
+│   │   ├── consultas/
+│   │   ├── documentos/
+│   │   └── auditoria/
+│   ├── middlewares/
+│   ├── compartido/
+│   ├── aplicacion.ts
+│   └── servidor.ts
+├── pruebas/
+│   ├── unitarias/
+│   ├── integracion/
+│   └── datos/
+├── .env.example
+├── DOCUMENTACION.md
+├── package.json
+└── tsconfig.json
+```
+
+Cada módulo funcional tendrá, cuando corresponda, archivos de rutas, controlador, servicio, repositorio, esquemas y tipos. No crearemos archivos vacíos por anticipado: agregaremos cada capa cuando implementemos el módulo.
+
+## 4. Configuración local
+
+### Requisitos
+
+- Node.js 22 o superior.
+- npm.
+- Git.
+- Acceso al proyecto PostgreSQL de Neon.
+
+### Instalación
+
+Desde la carpeta `backend/`:
+
+```bash
+npm install
+```
+
+Crear el archivo local de variables de entorno:
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Completar `DATABASE_URL` en `.env` con la cadena de conexión de Neon. No pegar credenciales en el código, documentación, capturas, commits ni conversaciones.
+
+El archivo `.env` está excluido de Git. El archivo `.env.example` contiene únicamente nombres y valores ilustrativos.
+
+### Variables actuales
+
+| Variable | Descripción |
+|---|---|
+| `NODE_ENV` | Entorno: development, test o production |
+| `PUERTO` | Puerto HTTP local; por defecto 3000 |
+| `DATABASE_URL` | Cadena de conexión PostgreSQL |
+| `ORIGEN_FRONTEND` | Origen permitido para solicitudes del frontend |
+
+## 5. Comandos habituales del proyecto
+
+Ejecutar desde `backend/`:
+
+| Comando | Qué hace |
+|---|---|
+| `npm install` | Instala las dependencias declaradas en package.json |
+| `npm run dev` | Inicia el servidor en desarrollo con recarga automática mediante tsx |
+| `npm run typecheck` | Comprueba los tipos TypeScript sin generar archivos |
+| `npm run build` | Compila TypeScript y genera JavaScript en dist/ |
+| `npm start` | Ejecuta el servidor compilado |
+| `npm run prisma:validar` | Valida la sintaxis y configuración del esquema Prisma |
+| `npm run prisma:generar` | Genera Prisma Client a partir del esquema |
+| `npm run prisma:migrar -- --name nombre` | Crea y aplica una migración en desarrollo |
+| `npm run formato` | Formatea los archivos incluidos en el script |
+| `npm run formato:verificar` | Comprueba el formato sin modificar archivos |
+
+## 6. Prisma desde cero
+
+### 6.1 ¿Qué es Prisma?
+
+Prisma es un ORM (Object-Relational Mapper). Es una herramienta que permite trabajar con una base de datos relacional desde TypeScript utilizando modelos y métodos tipados, en lugar de escribir manualmente cada consulta SQL.
+
+Prisma no reemplaza PostgreSQL: PostgreSQL sigue siendo el motor que almacena los datos. Prisma facilita la comunicación entre nuestro código y la base.
+
+Sus tres piezas principales son:
+
+1. **Prisma Schema:** archivo `prisma/schema.prisma`, donde declaramos modelos, campos, relaciones y configuración del cliente.
+2. **Prisma Migrate:** herramienta que convierte cambios del esquema en migraciones SQL versionadas.
+3. **Prisma Client:** cliente TypeScript generado que usamos desde los repositorios para consultar y modificar datos.
+
+### 6.2 El archivo schema.prisma
+
+Es la definición de nuestro modelo de datos. Actualmente solo contiene la configuración del generador y PostgreSQL; todavía no declaramos modelos de negocio.
+
+Ejemplo ilustrativo de un modelo (no ejecutar ni tomar como modelo definitivo todavía):
+
+```prisma
+model Medico {
+  id        String   @id @default(uuid())
+  nombre    String
+  creadoEn  DateTime @default(now())
+
+  @@map("medicos")
+}
+```
+
+- `model Medico`: declara un modelo Prisma.
+- `id`: campo identificador.
+- `@id`: define la clave primaria.
+- `@default(uuid())`: genera un identificador UUID.
+- `String` y `DateTime`: tipos de los campos.
+- `@@map("medicos")`: indica el nombre físico de la tabla en PostgreSQL.
+
+El ejemplo usa un nombre de modelo en singular y mapea la tabla al plural español. Las decisiones definitivas de nombres, relaciones, restricciones y tipos se documentarán antes de crear las primeras tablas.
+
+### 6.3 Comandos de Prisma
+
+#### `npx prisma validate`
+
+Valida que `schema.prisma` tenga sintaxis y configuración correctas. También verifica que estén disponibles las variables de entorno referenciadas por el esquema.
+
+No crea tablas, no modifica la base y no comprueba por sí solo que las credenciales permitan conectarse correctamente.
+
+En nuestro proyecto:
+
+```bash
+npm run prisma:validar
+```
+
+#### `npx prisma generate`
+
+Genera Prisma Client según los modelos y configuración del esquema. Ese cliente proporciona los métodos TypeScript que usaremos en los repositorios.
+
+Hay que volver a ejecutarlo cuando cambie el esquema. En este proyecto:
+
+```bash
+npm run prisma:generar
+```
+
+Generar el cliente no crea ni modifica tablas en PostgreSQL.
+
+#### `npx prisma migrate dev --name inicial`
+
+Se utiliza durante el desarrollo. Compara el esquema Prisma con el historial de migraciones, genera una nueva migración SQL cuando detecta cambios y la aplica a la base configurada.
+
+En nuestro proyecto:
+
+```bash
+npm run prisma:migrar -- --name inicial
+```
+
+El texto después de `--name` describe el cambio. Algunos ejemplos futuros:
+
+```bash
+npm run prisma:migrar -- --name crear_medicos_y_usuarios
+npm run prisma:migrar -- --name agregar_pacientes
+npm run prisma:migrar -- --name relacionar_consultas_y_documentos
+```
+
+Cada migración queda guardada en `prisma/migrations/` y debe versionarse en Git. Así todos los entornos pueden aplicar la misma evolución de la base.
+
+#### `npx prisma migrate status`
+
+Muestra el estado del historial de migraciones y permite detectar si hay migraciones pendientes o diferencias entre el historial local y el aplicado en la base.
+
+```bash
+npx prisma migrate status
+```
+
+#### `npx prisma migrate deploy`
+
+Aplica en un entorno de despliegue las migraciones que ya fueron creadas y versionadas. No crea migraciones nuevas ni se utiliza para diseñar cambios durante el desarrollo.
+
+Se utilizará en el proceso de despliegue del backend.
+
+#### `npx prisma studio`
+
+Abre una interfaz gráfica local para explorar los registros de la base y, según los permisos, editarlos.
+
+```bash
+npx prisma studio
+```
+
+Es una herramienta de desarrollo. No se debe exponer públicamente ni utilizar sin controles sobre datos clínicos reales.
+
+#### `npx prisma db pull`
+
+Lee la estructura de una base existente e intenta reflejarla en `schema.prisma`. Se utiliza principalmente cuando la base ya existe y queremos introspectarla.
+
+No será nuestro flujo habitual porque vamos a definir el modelo en Prisma y crear la base mediante migraciones.
+
+#### `npx prisma db push`
+
+Sincroniza el esquema Prisma con la base sin crear un historial de migraciones. Puede ser útil para prototipos descartables, pero no será nuestro procedimiento para este sistema.
+
+Para Historia Clínica vamos a utilizar Prisma Migrate y mantener migraciones versionadas.
+
+#### `npx prisma migrate reset`
+
+Reinicia la base de desarrollo, elimina los datos y vuelve a aplicar las migraciones. Es destructivo.
+
+No ejecutarlo en una base con información que se quiera conservar y nunca utilizarlo como procedimiento de producción.
+
+#### `npx prisma format`
+
+Formatea el archivo `schema.prisma` para mantener una estructura consistente.
+
+```bash
+npx prisma format
+```
+
+### 6.4 Flujo normal al cambiar el modelo
+
+Cuando agreguemos o modifiquemos una tabla o relación:
+
+1. Editar `prisma/schema.prisma`.
+2. Ejecutar `npm run prisma:validar`.
+3. Ejecutar `npx prisma format`.
+4. Crear y aplicar la migración con `npm run prisma:migrar -- --name descripcion_del_cambio`.
+5. Ejecutar `npm run prisma:generar` si hace falta regenerar el cliente (Migrate normalmente lo genera durante el flujo de desarrollo).
+6. Revisar los archivos SQL generados en `prisma/migrations/`.
+7. Probar el cambio y guardar esquema y migración en Git.
+
+No editar manualmente una migración que ya se aplicó en otros entornos sin analizar cómo reconciliar el historial. Las migraciones son parte del historial de la base.
+
+### 6.5 ¿Qué comando uso según lo que quiero hacer?
+
+| Necesidad | Comando |
+|---|---|
+| Revisar si el esquema tiene errores | `npm run prisma:validar` |
+| Generar el cliente TypeScript | `npm run prisma:generar` |
+| Crear una migración durante desarrollo | `npm run prisma:migrar -- --name descripcion` |
+| Ver el estado de migraciones | `npx prisma migrate status` |
+| Aplicar migraciones en despliegue | `npx prisma migrate deploy` |
+| Explorar datos localmente | `npx prisma studio` |
+| Formatear el esquema | `npx prisma format` |
+| Leer una estructura existente | `npx prisma db pull` |
+
+## 7. API y comprobación de salud
+
+El servidor local se inicia con:
+
+```bash
+npm run dev
+```
+
+Endpoint inicial:
+
+```http
+GET /api/v1/salud
+```
+
+URL local:
+
+```text
+http://localhost:3000/api/v1/salud
+```
+
+La respuesta HTTP 200 indica que la API está activa y que la consulta simple a PostgreSQL respondió. HTTP 503 indica que la API está activa pero no pudo comprobar la conexión a la base.
+
+Este endpoint es una comprobación técnica básica, no una prueba integral de disponibilidad ni de seguridad.
+
+## 8. Convenciones del proyecto
+
+- Usar español argentino en documentación, comentarios, mensajes y nombres propios del dominio.
+- Identificadores técnicos en español, sin tildes ni espacios: `fechaNacimiento`, `medicoId`, `pacientes`.
+- Mantener en inglés los nombres que exijan las herramientas, protocolos o bibliotecas: `PrismaClient`, `HttpOnly`, `SameSite`, `process.env`.
+- Rutas bajo `/api/v1`.
+- Mantener cada módulo separado por responsabilidad.
+- Validar todas las entradas externas.
+- No devolver errores internos, secretos ni detalles de infraestructura al cliente en producción.
+- No guardar archivos PDF o imágenes como Base64 en PostgreSQL; guardar metadatos y utilizar almacenamiento privado.
+- No confiar en el frontend para aplicar permisos.
+
+## 9. Seguridad y aislamiento por profesional
+
+Toda operación sobre pacientes, antecedentes, turnos, consultas y documentos debe limitarse al médico autenticado en el servidor.
+
+La separación no se resolverá ocultando pantallas en React. Se aplicará en servicios y consultas a la base, con claves foráneas y restricciones adecuadas.
+
+La autenticación prevista utilizará sesiones administradas por el backend y cookies seguras HttpOnly. Antes de producción también deberán completarse protección CSRF, configuración de CORS y dominios, expiración y revocación de sesiones, rate limiting, auditoría y pruebas de acceso cruzado.
+
+Los documentos se almacenarán en un servicio privado. El backend comprobará permisos antes de autorizar su descarga.
+
+## 10. Estado actual y próximos pasos
+
+### Implementado
+
+- Estructura inicial del backend.
+- Express y TypeScript.
+- Configuración validada de variables de entorno.
+- Cliente Prisma centralizado.
+- Esquema Prisma inicial con PostgreSQL.
+- Endpoint de salud.
+- Configuración inicial de Helmet y CORS.
+- Manejo centralizado de errores y rutas inexistentes.
+
+### Pendiente
+
+1. Verificar instalación y compilación en el entorno local.
+2. Confirmar conexión real con Neon.
+3. Definir el modelo de médicos, usuarios y sesiones.
+4. Crear la primera migración.
+5. Implementar autenticación y autorización.
+6. Implementar pacientes, agenda, consultas, documentos y auditoría.
+7. Integrar el frontend y realizar pruebas de seguridad.
+
+No crear migraciones de dominio hasta revisar el modelo relacional y sus reglas de aislamiento.
+
+---
+
+**Recordatorio:** nunca subir `.env`, contraseñas, cadenas de conexión, tokens ni archivos clínicos al repositorio. Utilizar únicamente datos ficticios en desarrollo y pruebas.
