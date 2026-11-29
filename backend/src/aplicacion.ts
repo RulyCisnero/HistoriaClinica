@@ -1,0 +1,31 @@
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import { entorno } from "./configuracion/entorno.js";
+import { manejarErrores } from "./middlewares/manejarErrores.js";
+import { rutaNoEncontrada } from "./middlewares/rutaNoEncontrada.js";
+import { saludRutas } from "./modulos/salud/salud.rutas.js";
+
+export const aplicacion = express();
+
+aplicacion.disable("x-powered-by");
+
+if (entorno.NODE_ENV === "production") {
+  aplicacion.set("trust proxy", 1);
+}
+
+aplicacion.use(helmet());
+aplicacion.use(
+  cors({
+    origin: entorno.ORIGEN_FRONTEND,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "X-CSRF-Token"],
+  }),
+);
+aplicacion.use(express.json({ limit: "1mb" }));
+
+aplicacion.use("/api/v1/salud", saludRutas);
+
+aplicacion.use(rutaNoEncontrada);
+aplicacion.use(manejarErrores);
