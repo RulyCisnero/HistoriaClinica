@@ -142,9 +142,9 @@ Sus tres piezas principales son:
 
 ### 6.2 El archivo schema.prisma
 
-Es la definición de nuestro modelo de datos. Actualmente solo contiene la configuración del generador y PostgreSQL; todavía no declaramos modelos de negocio.
+Es la definición de nuestro modelo de datos. Actualmente contiene la configuración de Prisma y los modelos de identidad, pacientes, antecedentes y coberturas. Los siguientes módulos se incorporarán de forma incremental.
 
-Ejemplo ilustrativo de un modelo (no ejecutar ni tomar como modelo definitivo todavía):
+Ejemplo simplificado de la estructura de un modelo (solo ilustrativo; el esquema real ya contiene modelos completos):
 
 ```prisma
 model Medico {
