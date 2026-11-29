@@ -142,9 +142,9 @@ Sus tres piezas principales son:
 
 ### 6.2 El archivo schema.prisma
 
-Es la definición de nuestro modelo de datos. Actualmente solo contiene la configuración del generador y PostgreSQL; todavía no declaramos modelos de negocio.
+Es la definición de nuestro modelo de datos. Actualmente contiene la configuración de Prisma y los modelos de identidad, pacientes, antecedentes y coberturas. Los siguientes módulos se incorporarán de forma incremental.
 
-Ejemplo ilustrativo de un modelo (no ejecutar ni tomar como modelo definitivo todavía):
+Ejemplo simplificado de la estructura de un modelo (solo ilustrativo; el esquema real ya contiene modelos completos):
 
 ```prisma
 model Medico {
@@ -336,7 +336,7 @@ Los documentos se almacenarán en un servicio privado. El backend comprobará pe
 
 ## 10. Modelo de datos: identidad y acceso
 
-El primer bloque del esquema Prisma contiene tres entidades:
+El esquema Prisma contiene actualmente el bloque de identidad y acceso, más el bloque de pacientes, antecedentes y coberturas médicas:
 
 ### `Medico`
 
@@ -381,32 +381,81 @@ Al cerrar sesión, el backend revocará la sesión y limpiará la cookie. La val
 - Las fechas de auditoría y sesión se guardan como instantes con zona horaria (`Timestamptz`). La interfaz las presentará en la zona `America/Argentina/Buenos_Aires`.
 - Las restricciones de unicidad de email son sensibles a mayúsculas en PostgreSQL con esta definición. Por eso el servicio debe normalizar el email antes de persistirlo; si se necesitara imponerlo también a nivel SQL, se agregaría un índice único sobre `lower(email)` mediante una migración SQL.
 - Este bloque todavía no implementa autenticación, cookies, hashing ni endpoints: define únicamente la estructura persistente.
-- La relación con datos clínicos y el aislamiento por profesional se completarán en los siguientes módulos. No se debe considerar terminada la seguridad por tener estas entidades.
+- El aislamiento por profesional se aplica en estas relaciones mediante una clave foránea compuesta desde antecedentes y coberturas hacia el par paciente/médico. Todavía faltan las entidades de agenda, consultas, documentos y auditoría. No se debe considerar terminada la seguridad por tener estas entidades.
 
-## 11. Estado actual y próximos pasos
 
-### Implementado
+## 11. Modelo de datos: pacientes, antecedentes y coberturas
 
-- Estructura inicial del backend.
-- Express y TypeScript.
-- Configuración validada de variables de entorno.
-- Cliente Prisma centralizado.
-- Esquema Prisma inicial con PostgreSQL.
-- Endpoint de salud.
-- Configuración inicial de Helmet y CORS.
-- Manejo centralizado de errores y rutas inexistentes.
+### `Paciente`
+
+Cada paciente pertenece a un único médico mediante `medicoId`. No existe una ficha clínica global compartida: si la misma persona consulta a ambos profesionales, cada uno tendrá su propio registro.
+
+- `dni` se almacena como texto para conservar formatos y ceros iniciales. Su unicidad se aplica dentro del registro de cada médico mediante `@@unique([medicoId, dni])`.
+- `fechaNacimiento` utiliza tipo SQL `DATE`, porque representa una fecha civil y no un instante horario.
+- `estado` permite marcar el registro como activo o inactivo sin eliminarlo.
+- El índice por médico, apellido y nombre facilita la búsqueda nominal dentro del ámbito autorizado.
+- La clave única compuesta `[id, medicoId]` permite que las tablas dependientes validen la pertenencia del paciente al profesional correcto.
+
+### `Antecedente`
+
+Un paciente puede tener múltiples antecedentes, cada uno como registro independiente.
+
+Categorías disponibles:
+- `PERSONAL`
+- `FAMILIAR`
+- `ALERGIA`
+- `MEDICACION_HABITUAL`
+- `OTRO`
+
+Cada registro contiene descripción, fechas opcionales de inicio y fin, y un indicador `activo`. Desactivar un antecedente conserva el dato histórico; no equivale a borrarlo.
+
+La relación utiliza las columnas `pacienteId` y `medicoId` contra la clave compuesta del paciente. Esto evita que un antecedente quede asociado accidentalmente a un paciente de otro profesional.
+
+### `CoberturaMedica`
+
+La cobertura se modela como historial, no como un único campo editable del paciente.
+
+- `prestador` identifica la obra social o prepaga.
+- `plan` y `numeroAfiliado` son opcionales.
+- `vigenteDesde` y `vigenteHasta` representan el período de vigencia.
+- `activa` permite indicar si el registro sigue operativo sin eliminar coberturas anteriores.
+
+La aplicación deberá validar que la fecha de fin no sea anterior a la fecha de inicio y que no se marque como vigente una cobertura fuera de su período. Cuando incorporemos consultas, guardaremos además una copia de los datos de cobertura utilizados en cada atención, para preservar el contexto histórico aunque luego cambie la cobertura del paciente.
+
+### Restricciones y validaciones pendientes
+
+Prisma define las claves, relaciones e índices principales, pero algunas reglas requieren validación adicional en los servicios y/o restricciones SQL:
+
+- Normalizar el DNI antes de persistirlo y buscarlo; definir explícitamente qué caracteres se aceptan.
+- Validar fechas de antecedentes y coberturas.
+- Evitar coberturas vigentes superpuestas si esa es la regla operativa que se acuerde.
+- Aplicar autorización por médico en todas las operaciones del backend, sin confiar en identificadores enviados por el navegador.
+- Auditar modificaciones relevantes de datos personales y clínicos.
+
+La estructura no autoriza todavía a cargar datos reales: faltan autenticación completa, autorización, auditoría, pruebas y revisión de seguridad.
+
+## 12. Estado actual y próximos pasos
+
+### Implementado en el esquema Prisma
+
+- Identidad: médicos, usuarios y sesiones.
+- Pacientes independientes por médico, con DNI único dentro de cada registro profesional.
+- Antecedentes múltiples, categorizados e inactivables.
+- Historial de coberturas médicas.
+- Relaciones compuestas para impedir que antecedentes y coberturas se asocien a pacientes de otro médico.
 
 ### Pendiente
 
-1. Verificar instalación y compilación en el entorno local.
-2. Confirmar conexión real con Neon.
-3. Definir el modelo de médicos, usuarios y sesiones.
-4. Crear la primera migración.
-5. Implementar autenticación y autorización.
-6. Implementar pacientes, agenda, consultas, documentos y auditoría.
-7. Integrar el frontend y realizar pruebas de seguridad.
+1. Ejecutar formato, validación y generación de Prisma Client en el entorno local.
+2. Revisar el esquema y resolver cualquier error de validación.
+3. Confirmar la conexión real con Neon mediante el endpoint de salud.
+4. Diseñar e incorporar agenda: horarios, ausencias, turnos e historial de cambios.
+5. Incorporar consultas y formularios específicos por especialidad.
+6. Incorporar documentos clínicos, rectificaciones y auditoría.
+7. Revisar el modelo relacional completo antes de crear la primera migración.
+8. Implementar autenticación, autorización y pruebas de aislamiento entre profesionales.
 
-No crear migraciones de dominio hasta revisar el modelo relacional y sus reglas de aislamiento.
+**No crear migraciones de dominio hasta revisar el modelo relacional completo y sus reglas de integridad.**
 
 ---
 

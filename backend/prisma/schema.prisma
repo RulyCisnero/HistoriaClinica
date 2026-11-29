@@ -1,8 +1,5 @@
 // ============================================================
 // IDENTIDAD Y ACCESO
-// Primer bloque del modelo relacional.
-// No representa roles configurables: la especialidad pertenece
-// al medico y determina el contexto de acceso de su usuario.
 // ============================================================
 
 generator client {
@@ -21,6 +18,7 @@ enum Especialidad {
   @@map("especialidad")
 }
 
+<<<<<<< HEAD
 model Medico {
   id            String       @id @default(uuid()) @db.Uuid
   nombre        String       @db.VarChar(100)
@@ -30,8 +28,37 @@ model Medico {
   activo        Boolean      @default(true)
   creadoEn      DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+=======
+enum EstadoPaciente {
+  ACTIVO
+  INACTIVO
+>>>>>>> a8dfe8f986965411cb8fdd51deb3d1f537ad8df6
 
-  usuario Usuario?
+  @@map("estado_paciente")
+}
+
+enum CategoriaAntecedente {
+  PERSONAL
+  FAMILIAR
+  ALERGIA
+  MEDICACION_HABITUAL
+  OTRO
+
+  @@map("categoria_antecedente")
+}
+
+model Medico {
+  id           String       @id @default(uuid()) @db.Uuid
+  nombre       String       @db.VarChar(100)
+  apellido     String       @db.VarChar(100)
+  especialidad Especialidad
+  matricula    String?      @db.VarChar(50)
+  activo       Boolean      @default(true)
+  creadoEn     DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime    @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  usuario   Usuario?
+  pacientes Paciente[]
 
   @@index([especialidad, activo])
   @@map("medicos")
@@ -68,4 +95,77 @@ model Sesion {
   @@index([usuarioId, expiraEn])
   @@index([usuarioId, revocadaEn])
   @@map("sesiones")
+}
+
+// ============================================================
+// PACIENTES, ANTECEDENTES Y COBERTURAS
+// ============================================================
+
+model Paciente {
+  id              String        @id @default(uuid()) @db.Uuid
+  medicoId        String        @map("medico_id") @db.Uuid
+  dni             String        @db.VarChar(20)
+  nombre          String        @db.VarChar(100)
+  apellido        String        @db.VarChar(100)
+  fechaNacimiento DateTime?     @map("fecha_nacimiento") @db.Date
+  telefono        String?       @db.VarChar(40)
+  email           String?       @db.VarChar(254)
+  estado          EstadoPaciente @default(ACTIVO)
+  creadoEn        DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime      @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  medico       Medico           @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  antecedentes Antecedente[]
+  coberturas   CoberturaMedica[]
+
+  // Necesario para que los registros dependientes validen también
+  // que el paciente pertenezca al mismo médico.
+  @@unique([id, medicoId])
+  @@unique([medicoId, dni])
+  @@index([medicoId, apellido, nombre])
+  @@index([medicoId, estado])
+  @@map("pacientes")
+}
+
+model Antecedente {
+  id              String               @id @default(uuid()) @db.Uuid
+  medicoId        String               @map("medico_id") @db.Uuid
+  pacienteId      String               @map("paciente_id") @db.Uuid
+  categoria       CategoriaAntecedente
+  descripcion     String               @db.Text
+  fechaInicio     DateTime?            @map("fecha_inicio") @db.Date
+  fechaFin        DateTime?            @map("fecha_fin") @db.Date
+  activo          Boolean              @default(true)
+  creadoEn        DateTime             @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime             @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  // La FK compuesta impide asociar un antecedente a un paciente
+  // que pertenezca a otro médico.
+  paciente Paciente @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([medicoId, pacienteId, activo])
+  @@index([medicoId, categoria])
+  @@map("antecedentes")
+}
+
+model CoberturaMedica {
+  id              String    @id @default(uuid()) @db.Uuid
+  medicoId        String    @map("medico_id") @db.Uuid
+  pacienteId      String    @map("paciente_id") @db.Uuid
+  prestador       String    @db.VarChar(120)
+  plan            String?   @db.VarChar(120)
+  numeroAfiliado  String?   @map("numero_afiliado") @db.VarChar(80)
+  vigenteDesde    DateTime  @map("vigente_desde") @db.Date
+  vigenteHasta    DateTime? @map("vigente_hasta") @db.Date
+  activa          Boolean   @default(true)
+  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  // La FK compuesta impide asociar una cobertura a un paciente
+  // que pertenezca a otro médico.
+  paciente Paciente @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([medicoId, pacienteId, activa])
+  @@index([medicoId, vigenteDesde, vigenteHasta])
+  @@map("coberturas_medicas")
 }
