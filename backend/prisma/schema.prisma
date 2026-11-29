@@ -1,3 +1,10 @@
+// ============================================================
+// IDENTIDAD Y ACCESO
+// Primer bloque del modelo relacional.
+// No representa roles configurables: la especialidad pertenece
+// al medico y determina el contexto de acceso de su usuario.
+// ============================================================
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -5,4 +12,60 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum Especialidad {
+  UROLOGIA
+  REUMATOLOGIA
+
+  @@map("especialidad")
+}
+
+model Medico {
+  id          String       @id @default(uuid()) @db.Uuid
+  nombre      String       @db.VarChar(100)
+  apellido    String       @db.VarChar(100)
+  especialidad Especialidad
+  matricula   String?      @db.VarChar(50)
+  activo      Boolean      @default(true)
+  creadoEn    DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime   @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  usuario Usuario?
+
+  @@index([especialidad, activo])
+  @@map("medicos")
+}
+
+model Usuario {
+  id             String   @id @default(uuid()) @db.Uuid
+  medicoId       String   @unique @map("medico_id") @db.Uuid
+  email          String   @unique @db.VarChar(254)
+  claveHash      String   @map("clave_hash") @db.VarChar(255)
+  activo         Boolean  @default(true)
+  ultimoAcceso   DateTime? @map("ultimo_acceso") @db.Timestamptz(3)
+  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  medico   Medico    @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sesiones Sesion[]
+
+  @@index([activo])
+  @@map("usuarios")
+}
+
+model Sesion {
+  id              String    @id @default(uuid()) @db.Uuid
+  usuarioId       String    @map("usuario_id") @db.Uuid
+  tokenHash       String    @unique @map("token_hash") @db.VarChar(64)
+  expiraEn        DateTime  @map("expira_en") @db.Timestamptz(3)
+  revocadaEn      DateTime? @map("revocada_en") @db.Timestamptz(3)
+  ultimoUsoEn     DateTime? @map("ultimo_uso_en") @db.Timestamptz(3)
+  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([usuarioId, expiraEn])
+  @@index([usuarioId, revocadaEn])
+  @@map("sesiones")
 }
