@@ -334,7 +334,56 @@ La autenticación prevista utilizará sesiones administradas por el backend y co
 
 Los documentos se almacenarán en un servicio privado. El backend comprobará permisos antes de autorizar su descarga.
 
-## 10. Estado actual y próximos pasos
+## 10. Modelo de datos: identidad y acceso
+
+El primer bloque del esquema Prisma contiene tres entidades:
+
+### `Medico`
+
+Representa al profesional y su especialidad. La especialidad es un dato del médico, no un rol editable por el usuario. En esta aplicación se contemplan `UROLOGIA` y `REUMATOLOGIA`.
+
+- `id`: UUID generado por PostgreSQL/Prisma en la aplicación.
+- `nombre`, `apellido`: datos de identificación del profesional.
+- `especialidad`: valor del enum `Especialidad`.
+- `matricula`: opcional; se conserva como texto para no perder formatos.
+- `activo`: permite deshabilitar el acceso operativo sin borrar al profesional.
+- `creadoEn`, `actualizadoEn`: trazabilidad temporal.
+
+La relación con `Usuario` es uno a uno: un médico tiene como máximo una cuenta.
+
+### `Usuario`
+
+Representa las credenciales de acceso del profesional.
+
+- `medicoId` es único: impide asociar más de una cuenta al mismo médico.
+- `email` es único en la base. El servicio deberá normalizarlo (quitar espacios y convertirlo a minúsculas) antes de guardarlo y buscarlo.
+- `claveHash` almacena únicamente el hash de la contraseña. Nunca guardar la contraseña original.
+- `activo` permite bloquear una cuenta sin eliminarla.
+- `ultimoAcceso` registra el último inicio de sesión exitoso.
+
+El usuario no tiene un campo de rol ni puede cambiar la especialidad: ambas cosas se derivan de la relación con su médico.
+
+### `Sesion`
+
+Representa una sesión autenticada emitida por el backend.
+
+- `tokenHash` almacena el hash SHA-256 del token aleatorio enviado al navegador mediante cookie segura; no se almacena el token en claro.
+- `expiraEn` define el vencimiento.
+- `revocadaEn` permite cerrar o invalidar una sesión antes de su vencimiento.
+- `ultimoUsoEn` permite registrar actividad reciente.
+- Los índices facilitan consultar sesiones vigentes por usuario.
+
+Al cerrar sesión, el backend revocará la sesión y limpiará la cookie. La validación de sesión debe comprobar vencimiento, revocación y estado activo del usuario y del médico.
+
+### Decisiones y límites
+
+- Los identificadores son UUID y los nombres físicos de tablas/columnas se mantienen en español mediante `@@map` y `@map`.
+- Las fechas de auditoría y sesión se guardan como instantes con zona horaria (`Timestamptz`). La interfaz las presentará en la zona `America/Argentina/Buenos_Aires`.
+- Las restricciones de unicidad de email son sensibles a mayúsculas en PostgreSQL con esta definición. Por eso el servicio debe normalizar el email antes de persistirlo; si se necesitara imponerlo también a nivel SQL, se agregaría un índice único sobre `lower(email)` mediante una migración SQL.
+- Este bloque todavía no implementa autenticación, cookies, hashing ni endpoints: define únicamente la estructura persistente.
+- La relación con datos clínicos y el aislamiento por profesional se completarán en los siguientes módulos. No se debe considerar terminada la seguridad por tener estas entidades.
+
+## 11. Estado actual y próximos pasos
 
 ### Implementado
 
