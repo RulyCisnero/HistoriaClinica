@@ -20,7 +20,7 @@
     "typecheck:inicializacion": "tsc --noEmit -p tsconfig.scripts.json",
     "test:pacientes": "tsx --test tests/pacientes.esquemas.test.ts",
     "test:agenda": "tsx --test tests/agenda.esquemas.test.ts",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/pacientes.esquemas.test.ts tests/agenda.esquemas.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
