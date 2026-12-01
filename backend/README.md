@@ -68,12 +68,19 @@ Comprueba que la API esté activa y ejecuta una consulta simple contra PostgreSQ
 backend/
 ├── prisma/
 │   └── schema.prisma
+├── scripts/
+│   └── crear-usuarios-iniciales.ts
+├── tests/
+│   └── pacientes.esquemas.test.ts
 ├── src/
 │   ├── configuracion/
+│   ├── compartido/
 │   ├── middlewares/
 │   ├── modulos/
+│   │   ├── autenticacion/
+│   │   ├── pacientes/
 │   │   └── salud/
-│   ├── compartido/
+│   ├── tipos/
 │   ├── aplicacion.ts
 │   └── servidor.ts
 ├── .env.example
@@ -86,7 +93,9 @@ backend/
 
 Consultar **[DOCUMENTACION.md](./DOCUMENTACION.md)** para conocer la arquitectura, las convenciones, el flujo de trabajo y una guía explicada de los comandos de Prisma.
 
-El comando `npm run usuarios:iniciales` se reserva para después de aplicar y revisar la primera migración. No ejecutarlo todavía.\n\n## Convenciones
+El comando `npm run usuarios:iniciales` se reserva para después de aplicar y revisar la primera migración. No ejecutarlo todavía.
+
+## Convenciones
 
 - Nombres propios del proyecto en español, sin tildes en identificadores.
 - Los nombres exigidos por bibliotecas y protocolos se conservan.
