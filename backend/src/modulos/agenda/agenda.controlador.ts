@@ -94,13 +94,14 @@ export async function cambiarEstadoTurno(solicitud: Request, respuesta: Response
 export async function consultarAgenda(solicitud: Request, respuesta: Response) {
   const identidad = identidadDe(solicitud);
   const filtros = validar(esquemaConsultarAgenda.safeParse(solicitud.query));
-  respuesta.status(200).json(await servicio.consultarAgenda(identidad.medicoId, filtros));
+  respuesta.status(200).json(await servicio.consultarAgenda(identidad.medicoId, identidad.usuarioId, filtros));
 }
 
 export async function historialTurno(solicitud: Request, respuesta: Response) {
   const identidad = identidadDe(solicitud);
   const historial = await servicio.obtenerHistorialTurno(
     identidad.medicoId,
+    identidad.usuarioId,
     idDe(solicitud.params.turnoId ?? ""),
   );
   respuesta.status(200).json({ historial });
