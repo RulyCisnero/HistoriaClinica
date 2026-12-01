@@ -60,7 +60,7 @@ export async function consultarAgenda(desde: string, hasta: string) {
   return {
     turnos: respuesta.turnos.map(mapearTurno),
     ausencias: respuesta.ausencias,
-    horarios: respuesta.horarios,
+    horarios: respuesta.horarios.map(mapearHorario),
   };
 }
 function fechaHoraApi(fecha: string, hora: string) {
