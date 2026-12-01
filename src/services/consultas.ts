@@ -28,7 +28,7 @@ function mapearConsulta(consulta: ConsultaApi): Consultation {
     timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).format(fecha);
   const cobertura: InsuranceCoverage | null = consulta.coberturaPrestador ? {
-    id: consulta.coberturaId ?? `snapshot-${consulta.id}`,
+    id: consulta.coberturaId ?? "",
     provider: consulta.coberturaPrestador,
     plan: consulta.coberturaPlan ?? "Sin plan informado",
     memberNumber: consulta.coberturaNumeroAfiliado ?? "No informado",
@@ -58,7 +58,7 @@ function mapearConsulta(consulta: ConsultaApi): Consultation {
 
 function datosConsulta(consulta: Partial<Consultation>) {
   return {
-    ...(consulta.coverage !== undefined ? { coberturaId: consulta.coverage ? String(consulta.coverage.id) : null } : {}),
+    ...(consulta.coverage !== undefined ? { coberturaId: consulta.coverage?.id ? String(consulta.coverage.id) : null } : {}),
     ...(consulta.type !== undefined ? { tipo: consulta.type === "Primera consulta" ? "PRIMERA_CONSULTA" : "SEGUIMIENTO" } : {}),
     ...(consulta.reason !== undefined ? { motivoConsulta: consulta.reason } : {}),
     ...(consulta.symptoms !== undefined ? { sintomasEvolucion: consulta.symptoms } : {}),
