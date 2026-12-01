@@ -1,52 +1,25 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, HeartPulse, LockKeyhole, ShieldCheck, Stethoscope } from "lucide-react";
-import type { Specialty } from "../../types";
+import { ArrowRight, HeartPulse, LockKeyhole, ShieldCheck } from "lucide-react";
+import { iniciarSesion, type UsuarioAutenticado } from "../../services/autenticacion";
 
-const demoAccounts: {
-  specialty: Specialty;
-  name: string;
-  role: string;
-  initials: string;
-  tone: string;
-  accessCode: string;
-}[] = [
-  {
-    specialty: "Urología",
-    name: "Dr. Martín López",
-    role: "Especialista en Urología",
-    initials: "ML",
-    tone: "blue",
-    accessCode: "DEMO2026",
-  },
-  {
-    specialty: "Reumatología",
-    name: "Dra. Laura Méndez",
-    role: "Especialista en Reumatología",
-    initials: "LM",
-    tone: "violet",
-    accessCode: "DEMO2026",
-  },
-];
-
-export function LoginPage({
-  onLogin,
-}: {
-  onLogin: (specialty: Specialty) => void;
-}) {
-  const [selected, setSelected] = useState<Specialty>("Urología");
-  const [accessCode, setAccessCode] = useState("");
+export function LoginPage({ onLogin }: { onLogin: (usuario: UsuarioAutenticado) => void }) {
+  const [email, setEmail] = useState("");
+  const [clave, setClave] = useState("");
   const [error, setError] = useState("");
+  const [cargando, setCargando] = useState(false);
 
-  const account = demoAccounts.find((item) => item.specialty === selected)!;
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (accessCode.trim() !== account.accessCode) {
-      setError("La clave ingresada no es correcta.");
-      return;
-    }
+  const submit = async (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
     setError("");
-    onLogin(account.specialty);
+    setCargando(true);
+    try {
+      const respuesta = await iniciarSesion(email.trim(), clave);
+      onLogin(respuesta.usuario);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "No se pudo iniciar sesión.");
+    } finally {
+      setCargando(false);
+    }
   };
 
   return (
@@ -56,67 +29,34 @@ export function LoginPage({
           <div className="brand-mark"><HeartPulse size={24} /></div>
           <div><strong>clínica</strong><span>HISTORIA DIGITAL</span></div>
         </div>
-
         <div className="login-intro">
           <span className="login-eyebrow">CONSULTORIO MÉDICO</span>
           <h1>Bienvenido</h1>
-          <p>Ingresá al espacio profesional para gestionar tu agenda e historias clínicas.</p>
+          <p>Ingresá con las credenciales de tu cuenta profesional.</p>
         </div>
-
         <form className="login-form" onSubmit={submit}>
-          <label className="login-label">Seleccioná tu perfil profesional</label>
-          <div className="login-professionals">
-            {demoAccounts.map((item) => (
-              <button
-                type="button"
-                key={item.specialty}
-                className={`login-professional ${selected === item.specialty ? "selected" : ""}`}
-                onClick={() => {
-                  setSelected(item.specialty);
-                  setAccessCode("");
-                  setError("");
-                }}
-                aria-pressed={selected === item.specialty}
-              >
-                <span className={`avatar ${item.tone}`}>{item.initials}</span>
-                <span className="login-professional-copy">
-                  <strong>{item.name}</strong>
-                  <small>{item.role}</small>
-                </span>
-                <span className="login-radio" />
-              </button>
-            ))}
+          <label className="login-label" htmlFor="email-profesional">Correo electrónico</label>
+          <div className="login-input-wrap">
+            <input id="email-profesional" type="email" autoComplete="username" value={email}
+              onChange={evento => setEmail(evento.target.value)} placeholder="doctor@consultorio.com" required />
           </div>
-
-          <label className="login-label" htmlFor="access-code">Clave de acceso de demostración</label>
+          <label className="login-label" htmlFor="clave-profesional">Contraseña</label>
           <div className="login-input-wrap">
             <LockKeyhole size={17} />
-            <input
-              id="access-code"
-              type="password"
-              autoComplete="current-password"
-              value={accessCode}
-              onChange={(event) => setAccessCode(event.target.value)}
-              placeholder="Ingresá tu clave"
-              required
-            />
+            <input id="clave-profesional" type="password" autoComplete="current-password" value={clave}
+              onChange={evento => setClave(evento.target.value)} placeholder="Ingresá tu contraseña" required />
           </div>
-          {error && <p className="form-error">{error}</p>}
-
-          <button className="btn primary login-submit" type="submit">
-            Ingresar al consultorio <ArrowRight size={17} />
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button className="btn primary login-submit" type="submit" disabled={cargando}>
+            {cargando ? "Verificando..." : "Ingresar al consultorio"} <ArrowRight size={17} />
           </button>
         </form>
-
         <div className="login-security-note">
           <ShieldCheck size={17} />
-          <span><strong>Acceso por profesional</strong> La interfaz separa los registros por especialidad. La protección real de los datos se aplicará desde el backend.</span>
-        </div>
-        <div className="login-demo-hint">
-          <Stethoscope size={14} /> Clave de prueba: <strong>DEMO2026</strong>
+          <span><strong>Acceso profesional protegido</strong> La identidad y especialidad se obtienen de la sesión validada por el servidor.</span>
         </div>
       </section>
-      <p className="login-disclaimer">Versión de demostración · Datos ficticios · No utilizar para atención real</p>
+      <p className="login-disclaimer">Acceso restringido a profesionales autorizados.</p>
     </main>
   );
 }
