@@ -36,6 +36,7 @@ No compartir ni subir el archivo `.env`.
 npm run dev
 npm run typecheck
 npm run typecheck:inicializacion
+npm run test:pacientes
 npm run build
 npm run prisma:validar
 npm run prisma:generar
