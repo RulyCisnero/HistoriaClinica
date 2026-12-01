@@ -11,7 +11,7 @@ import {
   ClipboardPlus,
   CalendarPlus,
 } from "lucide-react";
-import type { Appointment, AppointmentStatus, Patient, Section } from "../../types";
+import type { Appointment, AppointmentStatus, Identificador, Patient, Section } from "../../types";
 import { patientById } from "../../utils/formatters";
 import { StatCard } from "../../components/shared/StatCard";
 import { AppointmentRow } from "../../components/shared/AppointmentRow";
@@ -35,9 +35,9 @@ export function DashboardPage({
   pending: number;
   drafts: number;
   onNavigate: (s: Section) => void;
-  onPatient: (id: number) => void;
-  onAppointment: (id: number, s: AppointmentStatus) => void;
-  onStart: (id: number, appointmentId?: number) => void;
+  onPatient: (id: Identificador) => void;
+  onAppointment: (id: Identificador, s: AppointmentStatus) => void;
+  onStart: (id: Identificador, appointmentId?: Identificador) => void;
   onNewConsultation: () => void;
   onNewAppointment: () => void;
 }) {
