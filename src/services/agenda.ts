@@ -1,5 +1,5 @@
 import { enviarJson, solicitarApi } from "./api";
-import type { Appointment, AppointmentStatus, Patient } from "../types";
+import type { Appointment, AppointmentStatus } from "../types";
 
 type TurnoApi = {
   id: string;
@@ -87,4 +87,34 @@ export async function reprogramarTurno(turnoId: string, fecha: string, hora: str
     enviarJson("PATCH", { fechaInicio: fechaHoraApi(fecha, hora), ...(motivo?.trim() ? { motivo: motivo.trim() } : {}) }),
   );
   return mapearTurno(respuesta.turno);
+}
+
+export type DiaSemana = "LUNES" | "MARTES" | "MIERCOLES" | "JUEVES" | "VIERNES" | "SABADO" | "DOMINGO";
+export type HorarioMedico = { id: string; diaSemana: DiaSemana; horaInicio: string; horaFin: string; activo: boolean };
+
+type HorarioApi = { id: string; diaSemana: DiaSemana; horaInicio: string; horaFin: string; activo: boolean };
+function mapearHorario(horario: HorarioApi): HorarioMedico {
+  return {
+    ...horario,
+    horaInicio: horario.horaInicio.slice(11, 16),
+    horaFin: horario.horaFin.slice(11, 16),
+  };
+}
+export async function listarHorarios() {
+  const respuesta = await solicitarApi<{ horarios: HorarioApi[] }>("/agenda/horarios");
+  return respuesta.horarios.map(mapearHorario);
+}
+export async function crearHorario(datos: { diaSemana: DiaSemana; horaInicio: string; horaFin: string }) {
+  const respuesta = await solicitarApi<{ horario: HorarioApi }>("/agenda/horarios", enviarJson("POST", datos));
+  return mapearHorario(respuesta.horario);
+}
+export async function actualizarHorario(horarioId: string, datos: { activo?: boolean; horaInicio?: string; horaFin?: string }) {
+  const respuesta = await solicitarApi<{ horario: HorarioApi }>(
+    `/agenda/horarios/${horarioId}`,
+    enviarJson("PATCH", datos),
+  );
+  return mapearHorario(respuesta.horario);
+}
+export async function crearAusencia(datos: { fechaInicio: string; fechaFin: string; motivo?: string }) {
+  return solicitarApi("/agenda/ausencias", enviarJson("POST", datos));
 }
