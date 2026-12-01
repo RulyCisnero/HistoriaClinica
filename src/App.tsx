@@ -240,8 +240,7 @@ export default function App() {
     if (!patient) { notify("No se encontró el paciente seleccionado."); return; }
     try {
       const historial = await listarConsultasPaciente(String(patient.id));
-      const existente = historial.find(consulta => consulta.status === "Borrador");
-      const consulta = existente ?? await crearConsultaApi(
+      const consulta = await crearConsultaApi(
         String(patient.id),
         patient.insuranceCoverages?.find(c => c.status === "Activa")?.id
           ? String(patient.insuranceCoverages.find(c => c.status === "Activa")!.id)
