@@ -19,7 +19,7 @@ import { cerrarSesion, obtenerSesion, type UsuarioAutenticado } from "./services
 import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, actualizarPaciente as actualizarPacienteApi, crearAntecedente as crearAntecedenteApi, actualizarAntecedente as actualizarAntecedenteApi, crearCobertura as crearCoberturaApi, finalizarCobertura as finalizarCoberturaApi } from "./services/pacientes";
 import { listarDocumentos, subirDocumento } from "./services/documentos";
 import { listarConsultasPaciente, crearConsulta as crearConsultaApi, obtenerConsulta as obtenerConsultaApi, guardarConsulta as guardarConsultaApi, finalizarConsulta as finalizarConsultaApi, rectificarConsulta as rectificarConsultaApi } from "./services/consultas";
-import { consultarAgenda, crearTurno as crearTurnoApi, cambiarEstadoTurno as cambiarEstadoTurnoApi } from "./services/agenda";
+import { consultarAgenda, crearTurno as crearTurnoApi, cambiarEstadoTurno as cambiarEstadoTurnoApi, reprogramarTurno as reprogramarTurnoApi } from "./services/agenda";
 
 const today = fechaActualArgentina();
 
@@ -56,6 +56,8 @@ export default function App() {
   const [antecedentDraft, setAntecedentDraft] = useState({ category: "PERSONAL" as "PERSONAL" | "FAMILIAR" | "ALERGIA" | "MEDICACION_HABITUAL" | "OTRO", description: "", startDate: "", endDate: "" });
   const [coverageDraft, setCoverageDraft] = useState({ provider: "", plan: "", memberNumber: "", validFrom: today });
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
+  const [turnoAReprogramar, setTurnoAReprogramar] = useState<Appointment | null>(null);
+  const [reprogramacionDraft, setReprogramacionDraft] = useState({ fecha: today, hora: "09:00", motivo: "" });
   const [showConsultationPatientPicker, setShowConsultationPatientPicker] = useState(false);
   const [consultationPatientSearch, setConsultationPatientSearch] = useState("");
   const [showConsultation, setShowConsultation] = useState(false);
@@ -474,6 +476,28 @@ export default function App() {
     }
   };
 
+  const abrirReprogramacion = (turno: Appointment) => {
+    setTurnoAReprogramar(turno);
+    setReprogramacionDraft({ fecha: turno.date, hora: turno.time, motivo: "" });
+  };
+
+  const guardarReprogramacion = async () => {
+    if (!turnoAReprogramar || typeof turnoAReprogramar.id !== "string") return;
+    try {
+      const actualizado = await reprogramarTurnoApi(
+        turnoAReprogramar.id,
+        reprogramacionDraft.fecha,
+        reprogramacionDraft.hora,
+        reprogramacionDraft.motivo,
+      );
+      setAppointments(items => items.map(item => item.id === actualizado.id ? actualizado : item));
+      setTurnoAReprogramar(null);
+      notify("Turno reprogramado. El cambio quedó registrado en su historial.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo reprogramar el turno.");
+    }
+  };
+
   const addAppointment = async () => {
     const pacienteId = appointmentDraft.patientId;
     if (!pacienteId || !appointmentDraft.date || !appointmentDraft.time) {
@@ -526,7 +550,7 @@ export default function App() {
       <div className="page-content">
         {selected ? <PatientProfile patient={selected} consultations={consultations.filter(c => c.patientId === selected.id)} documents={documents.filter(document => document.patientId === selected.id)} onUploadDocument={() => openDocumentUpload(selected.id)} tab={patientTab} setTab={setPatientTab} onBack={() => setSelectedPatient(null)} onConsult={() => openConsultation(selected.id)} onAddCoverage={() => setShowCoverageForm(true)} onEdit={abrirEdicionPaciente} onAddAntecedent={() => { setAntecedentEditingId(null); setAntecedentDraft({ category: "PERSONAL", description: "", startDate: "", endDate: "" }); setShowAntecedentForm(true); }} onEditAntecedent={abrirEdicionAntecedente} onToggleAntecedent={cambiarEstadoAntecedente} onFinishCoverage={finalizarCoberturaActual} loading={cargandoFicha} onRectify={consulta => { setRectificationDraft({ motivo: "", contenido: "" }); setRectify(consulta); }} /> :
           section === "Inicio" ? <DashboardPage doctor={doctor} appointments={todayAppointments} patients={patients} pending={pending} drafts={drafts} onNavigate={go} onPatient={setSelectedPatient} onAppointment={updateAppointment} onStart={openConsultation} onNewConsultation={() => { setConsultationPatientSearch(""); setShowConsultationPatientPicker(true); }} onNewAppointment={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} /> :
-            section === "Agenda" ? <AgendaPage appointments={visibleAppointments} patients={patients} date={agendaDate} setDate={setAgendaDate} view={agendaView} setView={setAgendaView} onNew={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} onPatient={setSelectedPatient} onStatus={updateAppointment} onStart={openConsultation} /> :
+            section === "Agenda" ? <AgendaPage appointments={visibleAppointments} patients={patients} date={agendaDate} setDate={setAgendaDate} view={agendaView} setView={setAgendaView} onNew={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} onPatient={setSelectedPatient} onStatus={updateAppointment} onStart={openConsultation} onReprogram={abrirReprogramacion} /> :
               section === "Pacientes" ? <PatientsPage patients={visiblePatients} search={search} setSearch={setSearch} onNew={() => setShowPatientForm(true)} onOpen={setSelectedPatient} loading={cargandoPacientes} error={errorPacientes} /> :
                 section === "Consultas" ? <ConsultationsPage consultations={consultations} patients={patients} onOpen={c => { setActiveConsultation(c); setShowConsultation(true); }} onRectify={consulta => { setRectificationDraft({ motivo: "", contenido: "" }); setRectify(consulta); }} /> :
                   section === "Documentos" ? <DocumentsPage patients={patients} documents={documents} consultations={consultations} search={documentSearch} setSearch={setDocumentSearch} onUpload={() => openDocumentUpload()} /> :
@@ -593,6 +617,14 @@ export default function App() {
         <FormField label="Número de asociado *"><input value={coverageDraft.memberNumber} onChange={e => setCoverageDraft({ ...coverageDraft, memberNumber: e.target.value })} placeholder="Número de afiliado" /></FormField><FormField label="Vigente desde *"><input type="date" value={coverageDraft.validFrom} onChange={e => setCoverageDraft({ ...coverageDraft, validFrom: e.target.value })} /></FormField>
       </div>
       <div className="modal-actions"><button className="btn secondary" onClick={() => setShowCoverageForm(false)}>Cancelar</button><button className="btn primary" onClick={addCoverage}><Plus size={16}/> Agregar cobertura</button></div>
+    </Modal>}
+    {turnoAReprogramar && <Modal title="Reprogramar turno" subtitle="Se actualizará el turno existente y se conservará el historial del cambio." onClose={() => setTurnoAReprogramar(null)}>
+      <div className="form-grid">
+        <FormField label="Nueva fecha"><input type="date" min={today} value={reprogramacionDraft.fecha} onChange={e => setReprogramacionDraft({ ...reprogramacionDraft, fecha: e.target.value })}/></FormField>
+        <FormField label="Nuevo horario"><input type="time" value={reprogramacionDraft.hora} onChange={e => setReprogramacionDraft({ ...reprogramacionDraft, hora: e.target.value })}/></FormField>
+      </div>
+      <FormField label="Motivo del cambio (opcional)"><textarea rows={2} value={reprogramacionDraft.motivo} onChange={e => setReprogramacionDraft({ ...reprogramacionDraft, motivo: e.target.value })} placeholder="Motivo de la reprogramación..."/></FormField>
+      <div className="modal-actions"><button className="btn secondary" onClick={() => setTurnoAReprogramar(null)}>Cancelar</button><button className="btn primary" onClick={guardarReprogramacion}>Guardar cambio</button></div>
     </Modal>}
     {showAppointmentForm && <Modal title="Nuevo turno" subtitle="Los turnos nuevos comienzan en estado Pendiente." onClose={() => setShowAppointmentForm(false)}>
       <div className="form-stack"><FormField label="Paciente"><select value={appointmentDraft.patientId} onChange={e => setAppointmentDraft({ ...appointmentDraft, patientId: e.target.value })}>{patients.map(p => <option key={p.id} value={p.id}>{fullName(p)} · {p.dni}</option>)}</select></FormField><div className="form-grid"><FormField label="Fecha"><input type="date" value={appointmentDraft.date} onChange={e => setAppointmentDraft({ ...appointmentDraft, date: e.target.value })} /></FormField><FormField label="Horario"><input type="time" value={appointmentDraft.time} onChange={e => setAppointmentDraft({ ...appointmentDraft, time: e.target.value })} /></FormField></div><FormField label="Motivo (opcional)"><input value={appointmentDraft.reason} onChange={e => setAppointmentDraft({ ...appointmentDraft, reason: e.target.value })} placeholder="Motivo del turno" /></FormField></div><div className="modal-actions"><button className="btn secondary" onClick={() => setShowAppointmentForm(false)}>Cancelar</button><button className="btn primary" onClick={addAppointment}><CalendarCheck size={16} /> Guardar turno</button></div>
