@@ -144,9 +144,9 @@ export function AgendaCard({
 }: {
   a: Appointment;
   patient: Patient;
-  onPatient: (id: number) => void;
-  onStatus: (id: number, s: AppointmentStatus) => void;
-  onStart: (id: number, appointmentId?: number) => void;
+  onPatient: (id: Identificador) => void;
+  onStatus: (id: Identificador, s: AppointmentStatus) => void;
+  onStart: (id: Identificador, appointmentId?: Identificador) => void;
 }) {
   return (
     <div className="agenda-card">
