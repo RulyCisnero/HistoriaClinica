@@ -1,15 +1,16 @@
 export type Specialty = "Urología" | "Reumatología";
 export type Section =
   "Inicio" | "Agenda" | "Pacientes" | "Consultas" | "Documentos" | "Configuración";
+export type Identificador = string;
 export type InsuranceCoverage = {
-  id: number;
+  id: Identificador;
   provider: string;
   plan: string;
   memberNumber: string;
   status: "Activa" | "Inactiva";
 };
 export type Patient = {
-  id: number;
+  id: Identificador;
   dni: string;
   firstName: string;
   lastName: string;
@@ -23,19 +24,20 @@ export type Patient = {
   allergies: string;
   medication: string;
   insuranceCoverages?: InsuranceCoverage[];
+  antecedentes?: { id: string; category: "PERSONAL" | "FAMILIAR" | "ALERGIA" | "MEDICACION_HABITUAL" | "OTRO"; description: string; startDate: string; endDate: string; active: boolean }[];
 };
 export type AppointmentStatus = "Pendiente" | "Confirmado" | "Atendido" | "Cancelado" | "Ausente";
 export type Appointment = {
-  id: number;
-  patientId: number;
+  id: Identificador;
+  patientId: Identificador;
   date: string;
   time: string;
   reason: string;
   status: AppointmentStatus;
 };
 export type Consultation = {
-  id: number;
-  patientId: number;
+  id: Identificador;
+  patientId: Identificador;
   date: string;
   time: string;
   type: "Primera consulta" | "Seguimiento";
@@ -58,9 +60,9 @@ export type ClinicalDocumentCategory =
   | "Otro";
 
 export type ClinicalDocument = {
-  id: number;
-  patientId: number;
-  consultationId: number;
+  id: Identificador;
+  patientId: Identificador;
+  consultationId?: Identificador;
   name: string;
   category: ClinicalDocumentCategory;
   mimeType: string;
