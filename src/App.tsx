@@ -17,7 +17,7 @@ import { FormField } from "./components/shared/FormField";
 import { useEffect, useMemo, useState } from "react";
 import { cerrarSesion, obtenerSesion, type UsuarioAutenticado } from "./services/autenticacion";
 import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, crearCobertura as crearCoberturaApi } from "./services/pacientes";
-import { ErrorApi } from "./services/api";
+import { listarDocumentos, subirDocumento } from "./services/documentos";
 
 export default function App() {
   const [specialty, setSpecialty] = useState<Specialty>("Urología");
@@ -112,6 +112,20 @@ export default function App() {
     return () => { vigente = false; };
   }, [selectedPatient, isAuthenticated, specialty]);
 
+  useEffect(() => {
+    if (!isAuthenticated || section !== "Documentos" || patients.length === 0) return;
+    let vigente = true;
+    Promise.all(patients.map(paciente => listarDocumentos(String(paciente.id))))
+      .then(listados => {
+        if (vigente) setDocumentsBySpecialty(current => ({
+          ...current,
+          [specialty]: listados.flat(),
+        }));
+      })
+      .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudieron cargar los documentos."); });
+    return () => { vigente = false; };
+  }, [isAuthenticated, section, specialty, patients.length]);
+
   const doctor = {
     name: usuario ? `${usuario.nombre} ${usuario.apellido}` : "",
     role: specialty === "Urología" ? "Especialista en Urología" : "Especialista en Reumatología",
@@ -129,8 +143,24 @@ export default function App() {
 
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
   const go = (target: Section) => { setSection(target); setSelectedPatient(null); setMobileNav(false); };
-  const openDocumentUpload = (patientId?: number) => { setDocumentPatientId(patientId); setShowDocumentUpload(true); };
-  const addClinicalDocument = (document: ClinicalDocument) => { setDocuments(items => [document, ...items]); setShowDocumentUpload(false); setDocumentPatientId(undefined); notify("Documento adjuntado y vinculado correctamente."); };
+  const openDocumentUpload = (patientId?: string | number) => { setDocumentPatientId(patientId); setShowDocumentUpload(true); };
+  const addClinicalDocument = async (datos: { pacienteId: string; consultaId?: string; categoria: import("./types").ClinicalDocumentCategory; descripcion: string; archivo: File }) => {
+    const documento = await subirDocumento({
+      pacienteId: datos.pacienteId,
+      categoria: datos.categoria,
+      descripcion: datos.descripcion,
+      archivo: datos.archivo,
+    });
+    const listado = await listarDocumentos(datos.pacienteId);
+    setDocumentsBySpecialty(current => ({
+      ...current,
+      [specialty]: [...listado, ...current[specialty].filter(item => item.patientId !== datos.pacienteId)],
+    }));
+    setShowDocumentUpload(false);
+    setDocumentPatientId(undefined);
+    notify("Documento guardado en el almacenamiento privado.");
+    return documento;
+  };
   const updateAppointment = (id: number, status: AppointmentStatus) => {
     setAppointments(items => items.map(a => a.id === id ? { ...a, status } : a));
     notify(`Turno actualizado: ${status.toLowerCase()}.`);
