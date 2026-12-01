@@ -225,16 +225,38 @@ export async function actualizarConsulta(
   return baseDeDatos.$transaction(async (transaccion) => {
     const anterior = await transaccion.consulta.findFirst({
       where: { id: consultaId, medicoId },
-      select: { id: true, estado: true },
+      select: { id: true, estado: true, pacienteId: true },
     });
     if (!anterior) throw errorConsultaNoEncontrada();
     if (anterior.estado !== EstadoConsulta.BORRADOR) {
       throw new ErrorAplicacion("Una consulta finalizada no puede editarse. Registrá una rectificación.", 409, "CONSULTA_FINALIZADA");
     }
 
+    const coberturaSeleccionada = datos.coberturaId
+      ? await transaccion.coberturaMedica.findFirst({
+          where: {
+            id: datos.coberturaId,
+            medicoId,
+            pacienteId: anterior.pacienteId,
+            activa: true,
+            vigenteDesde: { lte: new Date() },
+          },
+          select: { id: true, prestador: true, plan: true, numeroAfiliado: true },
+        })
+      : null;
+    if (datos.coberturaId && !coberturaSeleccionada) {
+      throw new ErrorAplicacion("La cobertura seleccionada no está vigente o no pertenece al paciente.", 409, "COBERTURA_NO_VIGENTE");
+    }
+
     const resultadoActualizacion = await transaccion.consulta.updateMany({
       where: { id: consultaId, medicoId, estado: EstadoConsulta.BORRADOR },
       data: {
+        ...(datos.coberturaId !== undefined ? {
+          coberturaId: datos.coberturaId,
+          coberturaPrestador: coberturaSeleccionada?.prestador ?? null,
+          coberturaPlan: coberturaSeleccionada?.plan ?? null,
+          coberturaNumeroAfiliado: coberturaSeleccionada?.numeroAfiliado ?? null,
+        } : {}),
         ...(datos.tipo !== undefined ? { tipo: datos.tipo } : {}),
         ...(datos.motivoConsulta !== undefined ? { motivoConsulta: datos.motivoConsulta } : {}),
         ...(datos.sintomasEvolucion !== undefined ? { sintomasEvolucion: datos.sintomasEvolucion } : {}),
