@@ -277,10 +277,19 @@ export default function App() {
       await guardarConsultaApi(activeConsultation);
       const finalizada = await finalizarConsultaApi(activeConsultation.id);
       setConsultations(items => [finalizada, ...items.filter(c => c.id !== finalizada.id)]);
+      let mensaje = "Evolución finalizada y bloqueada para edición.";
+      if (finalizada.appointmentId) {
+        try {
+          const turno = await cambiarEstadoTurnoApi(String(finalizada.appointmentId), "Atendido");
+          setAppointments(items => items.map(item => item.id === turno.id ? turno : item));
+        } catch {
+          mensaje = "La evolución se finalizó. El turno conserva su estado porque todavía no puede marcarse como atendido.";
+        }
+      }
       setShowConsultation(false);
       setPreview(false);
       setActiveConsultation(null);
-      notify("Evolución finalizada y bloqueada para edición.");
+      notify(mensaje);
     } catch (error) {
       notify(error instanceof Error ? error.message : "No se pudo finalizar la consulta.");
     }
