@@ -62,7 +62,10 @@ const esquemaAntecedenteBase = {
   fechaFin: esquemaFecha.nullable().optional(),
 };
 
-const esquemaRangoFechasAntecedente = (datos: { fechaInicio?: string | null; fechaFin?: string | null }) => {
+const esquemaRangoFechasAntecedente = (datos: {
+  fechaInicio?: string | null | undefined;
+  fechaFin?: string | null | undefined;
+}) => {
   if (!datos.fechaInicio || !datos.fechaFin) return true;
   return datos.fechaFin >= datos.fechaInicio;
 };
