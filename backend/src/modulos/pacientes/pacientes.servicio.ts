@@ -13,8 +13,7 @@ import type {
   FiltrosPacientes,
 } from "./pacientes.esquemas.js";
 
-function fechaDesdeTexto(fecha: string | null | undefined): Date | null | undefined {
-  if (fecha === undefined) return undefined;
+function fechaDesdeTexto(fecha: string | null): Date | null {
   if (fecha === null) return null;
   return new Date(`${fecha}T00:00:00.000Z`);
 }
@@ -47,7 +46,7 @@ export async function listarPacientes(
   filtros: FiltrosPacientes,
 ) {
   const termino = filtros.q?.trim();
-  const dni = termino?.replace(/[.\s-]/g, "");
+  const dni = termino ? termino.replace(/[.\\s-]/g, "") : "";
   const where: Prisma.PacienteWhereInput = {
     medicoId,
     ...(filtros.estado ? { estado: filtros.estado } : {}),
