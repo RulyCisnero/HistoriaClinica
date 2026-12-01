@@ -26,8 +26,9 @@ function validar<T>(resultado: { success: true; data: T } | { success: false }):
   return resultado.data;
 }
 
-function idDe(valor: string): string {
-  return validar(esquemaIdAgenda.safeParse(valor));
+function idDe(valor: string | string[] | undefined): string {
+  const identificador = Array.isArray(valor) ? valor[0] ?? "" : valor ?? "";
+  return validar(esquemaIdAgenda.safeParse(identificador));
 }
 
 export async function listarHorarios(solicitud: Request, respuesta: Response) {
