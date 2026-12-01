@@ -35,6 +35,7 @@ export async function solicitarApi<T>(
   }
 
   if (respuesta.status === 204) return undefined as T;
+  if (respuesta.status === 401) window.dispatchEvent(new Event("sesion-expirada"));
   const contenido = await respuesta.json().catch(() => null) as RespuestaError | T | null;
   if (!respuesta.ok) {
     const error = contenido as RespuestaError | null;
