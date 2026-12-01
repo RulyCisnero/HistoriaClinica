@@ -58,6 +58,7 @@ function mapearConsulta(consulta: ConsultaApi): Consultation {
 
 function datosConsulta(consulta: Partial<Consultation>) {
   return {
+    ...(consulta.coverage !== undefined ? { coberturaId: consulta.coverage ? String(consulta.coverage.id) : null } : {}),
     ...(consulta.type !== undefined ? { tipo: consulta.type === "Primera consulta" ? "PRIMERA_CONSULTA" : "SEGUIMIENTO" } : {}),
     ...(consulta.reason !== undefined ? { motivoConsulta: consulta.reason } : {}),
     ...(consulta.symptoms !== undefined ? { sintomasEvolucion: consulta.symptoms } : {}),
