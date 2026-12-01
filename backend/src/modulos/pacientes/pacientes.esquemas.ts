@@ -40,7 +40,7 @@ export const esquemaCrearPaciente = z.object({
 export const esquemaActualizarPaciente = z.object({
   nombre: esquemaNombre.optional(),
   apellido: esquemaNombre.optional(),
-  fechaNacimiento: esquemaFecha.nullable().optional(),
+  fechaNacimiento: esquemaFechaNacimiento.nullable().optional(),
   telefono: esquemaTelefono,
   email: esquemaEmail,
   estado: z.nativeEnum(EstadoPaciente).optional(),
