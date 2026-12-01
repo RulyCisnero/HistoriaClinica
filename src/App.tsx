@@ -20,6 +20,7 @@ import { cerrarSesion, obtenerSesion, type UsuarioAutenticado } from "./services
 import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, actualizarPaciente as actualizarPacienteApi, crearAntecedente as crearAntecedenteApi, actualizarAntecedente as actualizarAntecedenteApi, crearCobertura as crearCoberturaApi, finalizarCobertura as finalizarCoberturaApi } from "./services/pacientes";
 import { listarDocumentos, subirDocumento } from "./services/documentos";
 import { listarConsultasPaciente, crearConsulta as crearConsultaApi, obtenerConsulta as obtenerConsultaApi, guardarConsulta as guardarConsultaApi, finalizarConsulta as finalizarConsultaApi, rectificarConsulta as rectificarConsultaApi } from "./services/consultas";
+import { consultarAgenda, crearTurno as crearTurnoApi, cambiarEstadoTurno as cambiarEstadoTurnoApi } from "./services/agenda";
 
 export default function App() {
   const [specialty, setSpecialty] = useState<Specialty>("Urología");
@@ -149,6 +150,17 @@ export default function App() {
   }, [isAuthenticated, selectedPatient, specialty]);
 
   useEffect(() => {
+    if (!isAuthenticated || !usuario || (section !== "Inicio" && section !== "Agenda")) return;
+    let vigente = true;
+    consultarAgenda(agendaDate, agendaDate)
+      .then(({ turnos }) => {
+        if (vigente) setAppointmentsBySpecialty(current => ({ ...current, [specialty]: turnos }));
+      })
+      .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudo cargar la agenda."); });
+    return () => { vigente = false; };
+  }, [isAuthenticated, usuario?.id, section, specialty, agendaDate]);
+
+  useEffect(() => {
     if (!isAuthenticated || !usuario) return;
     if (section !== "Consultas" && !selectedPatient) return;
     const pacientesObjetivo = selectedPatient
@@ -208,9 +220,14 @@ export default function App() {
     setDocumentPatientId(undefined);
     notify("Documento guardado en el almacenamiento privado.");
   };
-  const updateAppointment = (id: Identificador, status: AppointmentStatus) => {
-    setAppointments(items => items.map(a => a.id === id ? { ...a, status } : a));
-    notify(`Turno actualizado: ${status.toLowerCase()}.`);
+  const updateAppointment = async (id: Identificador, status: AppointmentStatus) => {
+    try {
+      const turno = await cambiarEstadoTurnoApi(String(id), status);
+      setAppointments(items => items.map(item => item.id === turno.id ? turno : item));
+      notify(`Turno actualizado: ${status.toLowerCase()}.`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo actualizar el turno.");
+    }
   };
   const openConsultation = async (patientId: Identificador, appointmentId?: Identificador) => {
     const patient = patients.find(p => p.id === patientId);
@@ -222,6 +239,7 @@ export default function App() {
         patient.insuranceCoverages?.find(c => c.status === "Activa")?.id
           ? String(patient.insuranceCoverages.find(c => c.status === "Activa")!.id)
           : undefined,
+        appointmentId ? String(appointmentId) : undefined,
       );
       setConsultationsBySpecialty(current => ({
         ...current,
@@ -410,12 +428,25 @@ export default function App() {
     }
   };
 
-  const addAppointment = () => {
-    const patientId = appointmentDraft.patientId;
-    if (!patientId || !appointmentDraft.date || !appointmentDraft.time) return;
-    if (appointments.some(a => a.date === appointmentDraft.date && a.time === appointmentDraft.time && a.status !== "Cancelado")) { notify("Ese horario ya tiene un turno asignado."); return; }
-    setAppointments(items => [...items, { id: Date.now(), patientId, date: appointmentDraft.date, time: appointmentDraft.time, reason: appointmentDraft.reason, status: "Pendiente" }]);
-    setShowAppointmentForm(false); notify("Turno creado en estado Pendiente.");
+  const addAppointment = async () => {
+    const pacienteId = appointmentDraft.patientId;
+    if (!pacienteId || !appointmentDraft.date || !appointmentDraft.time) {
+      notify("Seleccioná paciente, fecha y horario.");
+      return;
+    }
+    try {
+      const turno = await crearTurnoApi({
+        pacienteId,
+        fecha: appointmentDraft.date,
+        hora: appointmentDraft.time,
+        motivo: appointmentDraft.reason,
+      });
+      setAppointments(items => [...items, turno].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)));
+      setShowAppointmentForm(false);
+      notify("Turno creado correctamente en estado Pendiente.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo crear el turno.");
+    }
   };
 
   if (verificandoSesion) {
