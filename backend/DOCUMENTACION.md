@@ -491,7 +491,74 @@ El historial será de solo agregado desde la aplicación: las operaciones ordina
 - Cancelar conserva el turno y permite registrar un motivo opcional.
 - El médico autenticado se obtiene de la sesión; nunca se toma el ámbito de autorización de un `medicoId` enviado por el navegador.
 
-## 13. Estado actual y próximos pasos
+
+## 13. Modelo de datos: consultas clínicas
+
+### `Consulta`
+
+Representa una atención clínica vinculada a un paciente y a un profesional. Puede originarse desde un turno (relación opcional) o registrarse de manera independiente.
+
+- `tipo`: `PRIMERA_CONSULTA` o `SEGUIMIENTO`. La aplicación propondrá el tipo según los antecedentes de consultas del paciente, pero permitirá la corrección manual.
+- `estado`: `BORRADOR` o `FINALIZADA`. Los borradores se pueden guardar manualmente y continuar editando. La finalización debe bloquear modificaciones ordinarias.
+- Los campos comunes incluyen motivo, síntomas/evolución, examen físico, estudios revisados, plan y observaciones.
+- Si se vincula una cobertura, se guardan también prestador, plan y número de afiliado como snapshot histórico. La consulta no debe depender de que la cobertura siga activa en el presente.
+- `finalizadaEn` registra cuándo se confirmó la consulta.
+
+La relación compuesta con paciente, turno y cobertura mantiene el ámbito del médico. El servicio también debe comprobar que el paciente del turno coincida con el paciente de la consulta.
+
+### Diagnósticos
+
+`DiagnosticoConsulta` permite registrar uno o varios diagnósticos de texto libre y marcar uno como principal. La regla de negocio debe impedir más de un diagnóstico principal por consulta.
+
+### Formularios por especialidad
+
+Se incorporan dos extensiones independientes:
+
+- `ConsultaUrologia`
+- `ConsultaReumatologia`
+
+Cada extensión posee un campo JSONB `datos` para almacenar la sección específica de la especialidad, sin mezclarla con los campos comunes. Es una estructura inicial flexible: antes de producción debemos definir y validar el contrato de datos de cada formulario con los profesionales. No se deben inventar campos clínicos ni aceptar propiedades arbitrarias desde el navegador; cada especialidad tendrá un esquema Zod explícito.
+
+La aplicación deberá verificar que el médico tenga la especialidad correspondiente antes de crear la extensión. Una consulta no debe tener simultáneamente las dos extensiones.
+
+### Rectificaciones
+
+`RectificacionConsulta` conserva correcciones posteriores a la finalización como registros nuevos con contenido, motivo, usuario y fecha. No reemplaza ni modifica el documento clínico original. Las rectificaciones son de solo agregado desde la aplicación.
+
+## 14. Documentos clínicos y auditoría
+
+### `DocumentoClinico`
+
+Registra los metadatos de un archivo asociado obligatoriamente a un paciente y opcionalmente a una consulta.
+
+- Nombre original, categoría, tipo MIME, tamaño, descripción y clave privada de almacenamiento.
+- El binario no se guarda en PostgreSQL.
+- La clave de almacenamiento debe ser opaca, no predecible y única.
+- El backend valida extensión, MIME real, tamaño máximo y permisos antes de aceptar o entregar un archivo.
+- El acceso se realiza mediante backend o enlaces firmados de corta duración; el bucket no debe ser público.
+- Si el documento se asocia a una consulta, el servicio debe verificar que consulta y paciente sean del mismo médico y que correspondan al mismo paciente.
+
+### `Auditoria`
+
+Registra acciones relevantes, incluyendo altas, modificaciones, consultas de datos sensibles, finalizaciones, rectificaciones e inicios/cierres de sesión.
+
+Los campos JSONB permiten conservar diferencias o metadatos de la operación. No se deben registrar contraseñas, tokens, cookies, secretos ni copias innecesarias de contenido clínico. La auditoría debe ser de solo agregado para el usuario de aplicación y restringir el acceso de lectura.
+
+## 15. Reglas de integridad y seguridad que requieren servicios o SQL
+
+Prisma modela las relaciones y restricciones declarativas, pero las siguientes reglas se completarán con esquemas Zod, servicios transaccionales y restricciones SQL revisadas:
+
+- La especialidad del médico debe coincidir con la extensión clínica que se crea.
+- Una consulta vinculada a un turno debe usar el mismo médico y paciente.
+- Una consulta finalizada no se edita ni elimina; las correcciones se registran como rectificaciones.
+- La consulta debe conservar snapshot de cobertura cuando se utilice una.
+- No más de un diagnóstico principal por consulta.
+- Los documentos deben vincularse a consultas del mismo paciente y profesional.
+- Los registros de auditoría y los historiales no se actualizan ni eliminan desde operaciones ordinarias.
+- La duración y exclusión de turnos, rangos de horarios y ausencias se deben imponer en la base además de validarse en servicios.
+- Toda consulta a datos de pacientes se filtra por el médico autenticado. El identificador de médico nunca se toma como autoridad desde el cliente.
+
+## 16. Estado actual y próximos pasos
 
 ### Implementado en el esquema Prisma
 
@@ -501,7 +568,7 @@ El historial será de solo agregado desde la aplicación: las operaciones ordina
 - Historial de coberturas médicas.
 - Relaciones compuestas para impedir que antecedentes y coberturas se asocien a pacientes de otro médico.
 - Agenda: horarios semanales, ausencias, turnos e historial de modificaciones.
-- Relaciones compuestas para mantener turnos e historial dentro del ámbito del profesional.
+- Consultas, diagnósticos, extensiones por especialidad, rectificaciones, documentos y auditoría.
 
 ### Pendiente
 
