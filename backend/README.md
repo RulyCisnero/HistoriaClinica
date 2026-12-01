@@ -38,6 +38,7 @@ npm run typecheck
 npm run typecheck:inicializacion
 npm run test:pacientes
 npm run test:agenda
+npm run test
 npm run build
 npm run prisma:validar
 npm run prisma:generar
@@ -57,7 +58,9 @@ Las contraseñas se verifican con hashes scrypt y las sesiones se almacenan medi
 
 La autenticación registra inicios, cierres e intentos fallidos. Los intentos se limitan mediante registros persistentes con bloqueo temporal por cuenta e IP. El comando `npm run usuarios:iniciales` permite crear las dos cuentas iniciales después de aplicar la migración correspondiente; requiere variables de entorno temporales y no modifica cuentas existentes. `npm run typecheck:inicializacion` comprueba los tipos del script de aprovisionamiento. Todavía requiere pruebas de integración, controles operativos adicionales y revisión de configuración de producción. No utilizar con datos reales.
 
-## API de pacientes\n\nLas rutas disponibles están documentadas en `DOCUMENTACION.md`. Todas requieren autenticación y aplican el aislamiento por médico. Incluyen búsqueda paginada, alta y edición de pacientes, antecedentes y coberturas históricas.\n\n## Comprobación inicial
+## API de pacientes
+
+Las rutas disponibles están documentadas en `DOCUMENTACION.md`. Todas requieren autenticación y aplican el aislamiento por médico. Incluyen búsqueda paginada, alta y edición de pacientes, antecedentes y coberturas históricas.\n\n## Comprobación inicial
 
 `GET /api/v1/salud`
 
