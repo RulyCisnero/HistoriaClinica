@@ -36,7 +36,12 @@ export function AgendaPage({
   const espaciosMes = (new Date(rango.desde + "T12:00:00Z").getUTCDay() + 6) % 7;
   const shift = (n: number) => {
     const d = new Date(date + "T12:00:00");
-    d.setDate(d.getDate() + n);
+    if (view === "Mes") {
+      d.setDate(1);
+      d.setMonth(d.getMonth() + (n < 0 ? -1 : 1));
+    } else {
+      d.setDate(d.getDate() + n);
+    }
     setDate(d.toISOString().slice(0, 10));
   };
   return (
