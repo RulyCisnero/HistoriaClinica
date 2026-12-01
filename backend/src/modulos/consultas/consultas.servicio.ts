@@ -225,14 +225,14 @@ export async function actualizarConsulta(
   return baseDeDatos.$transaction(async (transaccion) => {
     const anterior = await transaccion.consulta.findFirst({
       where: { id: consultaId, medicoId },
-      select: { id: true, estado: true, pacienteId: true },
+      select: { id: true, estado: true, pacienteId: true, coberturaId: true, coberturaPrestador: true, coberturaPlan: true, coberturaNumeroAfiliado: true },
     });
     if (!anterior) throw errorConsultaNoEncontrada();
     if (anterior.estado !== EstadoConsulta.BORRADOR) {
       throw new ErrorAplicacion("Una consulta finalizada no puede editarse. Registrá una rectificación.", 409, "CONSULTA_FINALIZADA");
     }
 
-    const coberturaSeleccionada = datos.coberturaId
+    const coberturaSeleccionada = datos.coberturaId && datos.coberturaId !== anterior.coberturaId
       ? await transaccion.coberturaMedica.findFirst({
           where: {
             id: datos.coberturaId,
@@ -244,7 +244,7 @@ export async function actualizarConsulta(
           select: { id: true, prestador: true, plan: true, numeroAfiliado: true },
         })
       : null;
-    if (datos.coberturaId && !coberturaSeleccionada) {
+    if (datos.coberturaId && datos.coberturaId !== anterior.coberturaId && !coberturaSeleccionada) {
       throw new ErrorAplicacion("La cobertura seleccionada no está vigente o no pertenece al paciente.", 409, "COBERTURA_NO_VIGENTE");
     }
 
@@ -253,9 +253,15 @@ export async function actualizarConsulta(
       data: {
         ...(datos.coberturaId !== undefined ? {
           coberturaId: datos.coberturaId,
-          coberturaPrestador: coberturaSeleccionada?.prestador ?? null,
-          coberturaPlan: coberturaSeleccionada?.plan ?? null,
-          coberturaNumeroAfiliado: coberturaSeleccionada?.numeroAfiliado ?? null,
+          coberturaPrestador: datos.coberturaId === anterior.coberturaId
+            ? anterior.coberturaPrestador
+            : coberturaSeleccionada?.prestador ?? null,
+          coberturaPlan: datos.coberturaId === anterior.coberturaId
+            ? anterior.coberturaPlan
+            : coberturaSeleccionada?.plan ?? null,
+          coberturaNumeroAfiliado: datos.coberturaId === anterior.coberturaId
+            ? anterior.coberturaNumeroAfiliado
+            : coberturaSeleccionada?.numeroAfiliado ?? null,
         } : {}),
         ...(datos.tipo !== undefined ? { tipo: datos.tipo } : {}),
         ...(datos.motivoConsulta !== undefined ? { motivoConsulta: datos.motivoConsulta } : {}),
