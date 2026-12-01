@@ -83,7 +83,8 @@ backend/
 ├── scripts/
 │   └── crear-usuarios-iniciales.ts
 ├── tests/
-│   ├── agenda.esquemas.test.ts\n│   └── pacientes.esquemas.test.ts
+│   ├── agenda.esquemas.test.ts
+│   └── pacientes.esquemas.test.ts
 ├── src/
 │   ├── configuracion/
 │   ├── compartido/
