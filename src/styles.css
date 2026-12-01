@@ -2367,3 +2367,30 @@ td .icon-button {
     padding: 0 10px;
   }
 }
+
+
+/* Gestión de disponibilidad del profesional */
+.schedule-management { display: grid; gap: 16px; margin-top: 18px; }
+.schedule-management-heading, .schedule-absence, .schedule-day, .schedule-range { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.schedule-management-heading > div, .schedule-absence > div { display: grid; gap: 4px; }
+.schedule-management-heading strong, .schedule-absence strong, .schedule-add-form > strong, .schedule-day > strong { color: #344157; font-size: 12px; }
+.schedule-management-heading span, .schedule-absence span { color: #8996a8; font-size: 10px; line-height: 1.5; }
+.schedule-list { display: grid; gap: 12px; padding: 13px; border: 1px solid #e8edf3; border-radius: 10px; }
+.schedule-day { align-items: flex-start; padding-bottom: 10px; border-bottom: 1px solid #edf0f4; }
+.schedule-day:last-child { padding-bottom: 0; border-bottom: 0; }
+.schedule-day > strong { min-width: 78px; padding-top: 7px; }
+.schedule-day > div { display: grid; flex: 1; gap: 8px; }
+.schedule-range { justify-content: flex-start; flex-wrap: wrap; min-height: 28px; color: #52627a; font-size: 11px; }
+.schedule-range > span:first-child { display: inline-flex; align-items: center; gap: 6px; min-width: 120px; }
+.schedule-active, .schedule-inactive { padding: 3px 7px; border-radius: 20px; font-size: 9px; font-weight: 700; }
+.schedule-active { background: #eaf6ef; color: #3f8059; }
+.schedule-inactive { background: #f1f2f4; color: #7d8794; }
+.schedule-add-form { display: grid; gap: 12px; padding: 14px; border: 1px solid #e8edf3; border-radius: 10px; background: #fbfcfe; }
+.schedule-absence { padding-top: 14px; border-top: 1px solid #edf0f4; }
+.form-success { margin: 0; color: #34734d; font-size: 11px; }
+@media (max-width: 560px) {
+  .schedule-day { display: grid; gap: 7px; }
+  .schedule-day > strong { padding-top: 0; }
+  .schedule-range { gap: 7px; }
+  .schedule-absence { align-items: flex-start; flex-direction: column; }
+}
