@@ -41,9 +41,13 @@ async function exigirPaciente(medicoId: string, pacienteId: string) {
   return paciente;
 }
 
-export async function listarPacientes(medicoId: string, filtros: FiltrosPacientes) {
+export async function listarPacientes(
+  medicoId: string,
+  usuarioId: string,
+  filtros: FiltrosPacientes,
+) {
   const termino = filtros.q?.trim();
-  const dni = termino?.replace(/[.\s-]/g, "");
+  const dni = termino?.replace(/[.\\s-]/g, "");
   const where: Prisma.PacienteWhereInput = {
     medicoId,
     ...(filtros.estado ? { estado: filtros.estado } : {}),
@@ -58,37 +62,53 @@ export async function listarPacientes(medicoId: string, filtros: FiltrosPaciente
       : {}),
   };
 
-  const [pacientes, total] = await baseDeDatos.$transaction([
-    baseDeDatos.paciente.findMany({
-      where,
-      select: {
-        id: true,
-        dni: true,
-        nombre: true,
-        apellido: true,
-        fechaNacimiento: true,
-        telefono: true,
-        email: true,
-        estado: true,
-        creadoEn: true,
-        actualizadoEn: true,
-      },
-      orderBy: [{ apellido: "asc" }, { nombre: "asc" }],
-      skip: (filtros.pagina - 1) * filtros.limite,
-      take: filtros.limite,
-    }),
-    baseDeDatos.paciente.count({ where }),
-  ]);
+  return baseDeDatos.$transaction(async (transaccion) => {
+    const [pacientes, total] = await Promise.all([
+      transaccion.paciente.findMany({
+        where,
+        select: {
+          id: true,
+          dni: true,
+          nombre: true,
+          apellido: true,
+          fechaNacimiento: true,
+          telefono: true,
+          email: true,
+          estado: true,
+          creadoEn: true,
+          actualizadoEn: true,
+        },
+        orderBy: [{ apellido: "asc" }, { nombre: "asc" }],
+        skip: (filtros.pagina - 1) * filtros.limite,
+        take: filtros.limite,
+      }),
+      transaccion.paciente.count({ where }),
+    ]);
 
-  return {
-    datos: pacientes,
-    paginacion: {
-      pagina: filtros.pagina,
-      limite: filtros.limite,
-      total,
-      paginas: Math.ceil(total / filtros.limite),
-    },
-  };
+    await transaccion.auditoria.create({
+      data: {
+        medicoId,
+        usuarioId,
+        entidad: "PACIENTE",
+        accion: AccionAuditoria.CONSULTAR,
+        datosNuevos: {
+          operacion: "listado_pacientes",
+          pagina: filtros.pagina,
+          cantidadResultados: pacientes.length,
+        },
+      },
+    });
+
+    return {
+      datos: pacientes,
+      paginacion: {
+        pagina: filtros.pagina,
+        limite: filtros.limite,
+        total,
+        paginas: Math.ceil(total / filtros.limite),
+      },
+    };
+  });
 }
 
 export async function obtenerPaciente(
