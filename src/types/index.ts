@@ -8,6 +8,8 @@ export type InsuranceCoverage = {
   plan: string;
   memberNumber: string;
   status: "Activa" | "Inactiva";
+  validFrom?: string;
+  validTo?: string;
 };
 export type Patient = {
   id: Identificador;
