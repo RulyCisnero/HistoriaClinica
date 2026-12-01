@@ -6,6 +6,7 @@ const esquemaEntorno = z.object({
   PUERTO: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1, "Falta configurar DATABASE_URL"),
   ORIGEN_FRONTEND: z.string().url().default("http://localhost:5173"),
+  ALMACENAMIENTO_PRIVADO: z.string().min(1).default(".datos/documentos"),
 });
 
 const resultadoEntorno = esquemaEntorno.safeParse(process.env);
