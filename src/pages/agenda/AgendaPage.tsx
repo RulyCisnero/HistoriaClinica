@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { Appointment, AppointmentStatus, Identificador, Patient } from "../../types";
 import { today } from "../../data/mockData";
+import { diasEntre, rangoAgenda } from "../../utils/fechas";
 import { fullName, formatDate, patientById } from "../../utils/formatters";
 import { PageTitle } from "../../components/shared/PageTitle";
 import { StatusPill } from "../../components/shared/StatusPill";
@@ -30,6 +31,9 @@ export function AgendaPage({
   onStart: (id: Identificador, appointmentId?: Identificador) => void;
   onReprogram: (turno: Appointment) => void;
 }) {
+  const rango = rangoAgenda(date, view);
+  const dias = diasEntre(rango.desde, rango.hasta);
+  const espaciosMes = (new Date(rango.desde + "T12:00:00Z").getUTCDay() + 6) % 7;
   const shift = (n: number) => {
     const d = new Date(date + "T12:00:00");
     d.setDate(d.getDate() + n);
@@ -59,10 +63,9 @@ export function AgendaPage({
             <strong>
               {view === "Día"
                 ? formatDate(date)
-                : new Date(date + "T12:00:00").toLocaleDateString("es-AR", {
-                    month: "long",
-                    year: "numeric",
-                  })}
+                : view === "Semana"
+                  ? `${formatDate(rango.desde)} – ${formatDate(rango.hasta)}`
+                  : new Date(date + "T12:00:00").toLocaleDateString("es-AR", { month: "long", year: "numeric" })}
             </strong>
             <button
               className="icon-button"
@@ -84,54 +87,50 @@ export function AgendaPage({
         </div>
         {view === "Día" ? (
           <div className="day-agenda">
-            {Array.from(
-              { length: 12 },
-              (_, i) =>
-                `${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 === 0 ? "00" : "30"}`,
-            ).map((t) => (
+            {Array.from({ length: 12 }, (_, i) =>
+              `${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 === 0 ? "00" : "30"}`,
+            ).map(t => (
               <div className="day-slot" key={t}>
                 <span>{t}</span>
                 <div>
-                  {appointments
-                    .filter((a) => a.time === t)
-                    .map((a) => (
-                      <AgendaCard
-                        key={a.id}
-                        a={a}
-                        patient={patientById(patients, a.patientId)}
-                        onPatient={onPatient}
-                        onStatus={onStatus}
-                        onStart={onStart}
-                        onReprogram={onReprogram}
-                      />
-                    ))}
+                  {appointments.filter(a => a.time === t).map(a => (
+                    <AgendaCard key={a.id} a={a} patient={patientById(patients, a.patientId)}
+                      onPatient={onPatient} onStatus={onStatus} onStart={onStart} onReprogram={onReprogram}/>
+                  ))}
                 </div>
               </div>
             ))}
+            {appointments.length === 0 && <EmptyState icon={CalendarDays} title="No hay turnos para este día" text="Probá otra fecha o agregá un turno dentro de tus horarios configurados."/>}
           </div>
         ) : view === "Semana" ? (
-          <div className="week-placeholder">
-            <CalendarDays size={28} />
-            <strong>Vista semanal</strong>
-            <p>
-              Seleccioná un día para consultar sus turnos. La vista semanal completa se ampliará en
-              la siguiente iteración de la demo.
-            </p>
-            <button className="btn secondary" onClick={() => setView("Día")}>
-              Volver a vista diaria
-            </button>
+          <div className="week-agenda-grid">
+            {dias.map(dia => {
+              const turnosDia = appointments.filter(a => a.date === dia);
+              return <section className="week-day-column" key={dia}>
+                <header><strong>{new Date(dia + "T12:00:00").toLocaleDateString("es-AR", { weekday: "short" })}</strong><span>{new Date(dia + "T12:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}</span></header>
+                {turnosDia.length === 0 ? <small className="week-empty">Sin turnos</small> : turnosDia.map(a => (
+                  <AgendaCard key={a.id} a={a} patient={patientById(patients, a.patientId)}
+                    onPatient={onPatient} onStatus={onStatus} onStart={onStart} onReprogram={onReprogram}/>
+                ))}
+              </section>;
+            })}
           </div>
         ) : (
-          <div className="week-placeholder">
-            <CalendarDays size={28} />
-            <strong>Vista mensual</strong>
-            <p>
-              La navegación mensual está disponible; la grilla completa se incorporará en la
-              siguiente iteración.
-            </p>
-            <button className="btn secondary" onClick={() => setView("Día")}>
-              Volver a vista diaria
-            </button>
+          <div className="month-agenda-grid">
+            {Array.from({ length: espaciosMes }, (_, index) => <div className="month-day-empty" key={`vacio-${index}`}/>)}
+            {dias.map(dia => {
+              const turnosDia = appointments.filter(a => a.date === dia);
+              return <section className="month-day-cell" key={dia}>
+                <strong>{Number(dia.slice(-2))}</strong>
+                {turnosDia.slice(0, 3).map(a => {
+                  const paciente = patientById(patients, a.patientId);
+                  return <button className="month-event" key={a.id} onClick={() => onPatient(paciente.id)} title={`${a.time} · ${fullName(paciente)}`}>
+                    <span>{a.time}</span> {paciente.lastName}
+                  </button>;
+                })}
+                {turnosDia.length > 3 && <small>+{turnosDia.length - 3} más</small>}
+              </section>;
+            })}
           </div>
         )}
       </div>
