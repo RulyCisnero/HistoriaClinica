@@ -295,6 +295,7 @@ export function ConsultationReadOnly({ consultation: c }: { consultation: Consul
       </div>
       {[
         ["Motivo", c.reason],
+        ["Cobertura", c.coverage ? `${c.coverage.provider} · ${c.coverage.plan} · Asociado ${c.coverage.memberNumber}` : "Particular / sin cobertura"],
         ...consultationFields.map(([key, label]) => [
           label,
           c[key as keyof Consultation] as string,
