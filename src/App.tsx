@@ -19,7 +19,7 @@ import { cerrarSesion, obtenerSesion, type UsuarioAutenticado } from "./services
 import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, actualizarPaciente as actualizarPacienteApi, crearAntecedente as crearAntecedenteApi, actualizarAntecedente as actualizarAntecedenteApi, crearCobertura as crearCoberturaApi, finalizarCobertura as finalizarCoberturaApi } from "./services/pacientes";
 import { listarDocumentos, subirDocumento } from "./services/documentos";
 import { listarConsultasPaciente, crearConsulta as crearConsultaApi, obtenerConsulta as obtenerConsultaApi, guardarConsulta as guardarConsultaApi, finalizarConsulta as finalizarConsultaApi, rectificarConsulta as rectificarConsultaApi } from "./services/consultas";
-import { consultarAgenda, crearTurno as crearTurnoApi, cambiarEstadoTurno as cambiarEstadoTurnoApi, reprogramarTurno as reprogramarTurnoApi } from "./services/agenda";
+import { consultarAgenda, crearTurno as crearTurnoApi, cambiarEstadoTurno as cambiarEstadoTurnoApi, reprogramarTurno as reprogramarTurnoApi, type HorarioMedico } from "./services/agenda";
 
 const today = fechaActualArgentina();
 
@@ -32,10 +32,12 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [patientsBySpecialty, setPatientsBySpecialty] = useState<Record<Specialty, Patient[]>>({ Urología: [], Reumatología: [] });
   const [appointmentsBySpecialty, setAppointmentsBySpecialty] = useState<Record<Specialty, Appointment[]>>({ Urología: [], Reumatología: [] });
+  const [horariosBySpecialty, setHorariosBySpecialty] = useState<Record<Specialty, HorarioMedico[]>>({ Urología: [], Reumatología: [] });
   const [consultationsBySpecialty, setConsultationsBySpecialty] = useState<Record<Specialty, Consultation[]>>({ Urología: [], Reumatología: [] });
   const [documentsBySpecialty, setDocumentsBySpecialty] = useState<Record<Specialty, ClinicalDocument[]>>({ Urología: [], Reumatología: [] });
   const patients = patientsBySpecialty[specialty];
   const appointments = appointmentsBySpecialty[specialty];
+  const horarios = horariosBySpecialty[specialty];
   const consultations = consultationsBySpecialty[specialty];
   const documents = documentsBySpecialty[specialty];
   const setPatients = (update: Patient[] | ((current: Patient[]) => Patient[])) => setPatientsBySpecialty(current => ({ ...current, [specialty]: typeof update === "function" ? update(current[specialty]) : update }));
@@ -165,8 +167,11 @@ export default function App() {
       ? { desde: today, hasta: today }
       : rangoAgenda(agendaDate, agendaView);
     consultarAgenda(rango.desde, rango.hasta)
-      .then(({ turnos }) => {
-        if (vigente) setAppointmentsBySpecialty(current => ({ ...current, [specialty]: turnos }));
+      .then(({ turnos, horarios }) => {
+        if (vigente) {
+          setAppointmentsBySpecialty(current => ({ ...current, [specialty]: turnos }));
+          setHorariosBySpecialty(current => ({ ...current, [specialty]: horarios }));
+        }
       })
       .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudo cargar la agenda."); });
     return () => { vigente = false; };
@@ -553,7 +558,7 @@ export default function App() {
       <div className="page-content">
         {selected ? <PatientProfile patient={selected} consultations={consultations.filter(c => c.patientId === selected.id)} documents={documents.filter(document => document.patientId === selected.id)} onUploadDocument={() => openDocumentUpload(selected.id)} tab={patientTab} setTab={setPatientTab} onBack={() => setSelectedPatient(null)} onConsult={() => openConsultation(selected.id)} onAddCoverage={() => setShowCoverageForm(true)} onEdit={abrirEdicionPaciente} onAddAntecedent={() => { setAntecedentEditingId(null); setAntecedentDraft({ category: "PERSONAL", description: "", startDate: "", endDate: "" }); setShowAntecedentForm(true); }} onEditAntecedent={abrirEdicionAntecedente} onToggleAntecedent={cambiarEstadoAntecedente} onFinishCoverage={finalizarCoberturaActual} loading={cargandoFicha} onRectify={consulta => { setRectificationDraft({ motivo: "", contenido: "" }); setRectify(consulta); }} /> :
           section === "Inicio" ? <DashboardPage doctor={doctor} appointments={todayAppointments} patients={patients} pending={pending} drafts={drafts} onNavigate={go} onPatient={setSelectedPatient} onAppointment={updateAppointment} onStart={openConsultation} onNewConsultation={() => { setConsultationPatientSearch(""); setShowConsultationPatientPicker(true); }} onNewAppointment={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} /> :
-            section === "Agenda" ? <AgendaPage appointments={visibleAppointments} patients={patients} date={agendaDate} setDate={setAgendaDate} view={agendaView} setView={setAgendaView} onNew={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} onPatient={setSelectedPatient} onStatus={updateAppointment} onStart={openConsultation} onReprogram={abrirReprogramacion} /> :
+            section === "Agenda" ? <AgendaPage appointments={visibleAppointments} patients={patients} horarios={horarios} date={agendaDate} setDate={setAgendaDate} view={agendaView} setView={setAgendaView} onNew={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} onPatient={setSelectedPatient} onStatus={updateAppointment} onStart={openConsultation} onReprogram={abrirReprogramacion} /> :
               section === "Pacientes" ? <PatientsPage patients={visiblePatients} search={search} setSearch={setSearch} onNew={() => setShowPatientForm(true)} onOpen={setSelectedPatient} loading={cargandoPacientes} error={errorPacientes} /> :
                 section === "Consultas" ? <ConsultationsPage consultations={consultations} patients={patients} onOpen={c => { setActiveConsultation(c); setShowConsultation(true); }} onRectify={consulta => { setRectificationDraft({ motivo: "", contenido: "" }); setRectify(consulta); }} /> :
                   section === "Documentos" ? <DocumentsPage patients={patients} documents={documents} consultations={consultations} search={documentSearch} setSearch={setDocumentSearch} onUpload={() => openDocumentUpload()} /> :
