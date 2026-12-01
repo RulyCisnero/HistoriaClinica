@@ -595,9 +595,10 @@ No hay endpoint público para crear cuentas ni para elegir especialidad. La espe
 
 ### Limitación persistente de intentos\n\nSe incorpora el modelo `IntentoAcceso`, que conserva contadores mediante hashes SHA-256 de identificadores de cuenta e IP, sin guardar el correo ni la dirección IP como clave de bloqueo. La política inicial bloquea una cuenta después de cinco intentos fallidos y una IP después de veinte, durante quince minutos. Un inicio de sesión correcto elimina los contadores correspondientes. Estos valores son parámetros iniciales y deberán ajustarse con pruebas y monitoreo.\n\nLos intentos fallidos, inicios y cierres de sesión generan eventos de auditoría. Los eventos no guardan contraseñas, tokens ni contenido clínico. La auditoría de intentos fallidos puede asociarse al usuario cuando la cuenta existe; para cuentas desconocidas se registra el evento sin inventar una identidad.\n\n### Aprovisionamiento de las cuentas iniciales\n\nEl script `scripts/crear-usuarios-iniciales.ts` crea en una única transacción los dos médicos y sus usuarios iniciales: Urología y Reumatología. Las especialidades y los nombres están fijados en el script; el operador solo proporciona correos y contraseñas mediante variables de entorno temporales. Las contraseñas deben tener al menos 14 caracteres. El script se niega a sobrescribir usuarios existentes y no expone un endpoint de registro.\n\nComando: `npm run usuarios:iniciales`. Debe ejecutarse únicamente después de aplicar la migración que crea las tablas correspondientes. Las variables `MEDICO_*_CLAVE` deben retirarse del entorno al terminar. No cargar estos secretos en el repositorio ni en servicios de despliegue de la API.\n\n### Pendientes antes de producción
 
-- Proceso seguro y de uso controlado para crear las dos cuentas iniciales y restablecer credenciales.
-- Limitación persistente de intentos de inicio de sesión y protección contra fuerza bruta.
-- Auditoría de inicio y cierre de sesión, intentos fallidos y operaciones sensibles.
+- Ejecutar el aprovisionamiento de las dos cuentas iniciales después de crear las tablas y verificar el procedimiento en un entorno de desarrollo.
+- Definir e implementar el restablecimiento seguro de credenciales.
+- Probar bajo concurrencia el bloqueo persistente por cuenta e IP y ajustar umbrales con monitoreo.
+- Completar auditoría de operaciones clínicas sensibles y probar la integridad del registro de auditoría.
 - Pruebas automatizadas de expiración, revocación, cookie, CORS, CSRF y aislamiento entre médicos.
 - Configuración de HTTPS, dominios y secretos en el entorno de despliegue.
 - Revisión independiente de seguridad.
