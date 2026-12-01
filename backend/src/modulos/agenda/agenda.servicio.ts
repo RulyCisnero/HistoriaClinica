@@ -57,7 +57,7 @@ function fechaLocalYHora(fecha: Date) {
 }
 
 function fechaDesdeTexto(fecha: string): Date {
-  return new Date(`${fecha}T00:00:00.000Z`);
+  return new Date(`${fecha}T00:00:00-03:00`);
 }
 
 function horaDesdeTexto(hora: string): Date {
@@ -290,16 +290,29 @@ export async function crearAusencia(
 
   try {
     return await baseDeDatos.$transaction(async (transaccion) => {
-      const turnos = await transaccion.turno.findMany({
-        where: {
-          medicoId,
-          estado: { in: [EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO] },
-          fechaInicio: { lt: fin },
-          fechaFin: { gt: inicio },
-        },
-        select: { id: true },
-        take: 1,
-      });
+      const [turnos, ausenciaExistente] = await Promise.all([
+        transaccion.turno.findMany({
+          where: {
+            medicoId,
+            estado: { in: [EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO] },
+            fechaInicio: { lt: fin },
+            fechaFin: { gt: inicio },
+          },
+          select: { id: true },
+          take: 1,
+        }),
+        transaccion.ausenciaMedica.findFirst({
+          where: {
+            medicoId,
+            fechaInicio: { lt: fin },
+            fechaFin: { gt: inicio },
+          },
+          select: { id: true },
+        }),
+      ]);
+      if (ausenciaExistente) {
+        throw errorConflicto("El período se superpone con otra ausencia registrada.", "AUSENCIA_SUPERPUESTA");
+      }
       if (turnos.length > 0) {
         throw errorConflicto(
           "Hay turnos pendientes o confirmados dentro de la ausencia. Reprogramalos o cancelalos antes de registrarla.",
@@ -333,6 +346,9 @@ export async function crearTurno(
 ) {
   const inicio = fechaHora(datos.fechaInicio);
   const fin = new Date(inicio.getTime() + DURACION_TURNO_MINUTOS * 60_000);
+  if (inicio <= new Date()) {
+    throw new ErrorAplicacion("No se pueden reservar turnos en el pasado.", 400, "TURNO_EN_EL_PASADO");
+  }
 
   try {
     return await baseDeDatos.$transaction(async (transaccion) => {
@@ -382,6 +398,9 @@ export async function reprogramarTurno(
 ) {
   const inicio = fechaHora(datos.fechaInicio);
   const fin = new Date(inicio.getTime() + DURACION_TURNO_MINUTOS * 60_000);
+  if (inicio <= new Date()) {
+    throw new ErrorAplicacion("No se pueden reprogramar turnos al pasado.", 400, "TURNO_EN_EL_PASADO");
+  }
 
   try {
     return await baseDeDatos.$transaction(async (transaccion) => {
@@ -391,6 +410,7 @@ export async function reprogramarTurno(
         throw new ErrorAplicacion("Solo se pueden reprogramar turnos pendientes o confirmados.", 409, "TURNO_NO_REPROGRAMABLE");
       }
 
+      await exigirPacienteActivo(transaccion, medicoId, anterior.pacienteId);
       await validarHorarioYAusencia(transaccion, medicoId, inicio, fin);
       await validarSinSuperposicion(transaccion, medicoId, inicio, fin, turnoId);
 
@@ -477,7 +497,7 @@ export async function cambiarEstadoTurno(
         usuarioId,
         "TURNO",
         turnoId,
-        datos.estado === EstadoTurno.CANCELADO ? AccionAuditoria.ELIMINAR : AccionAuditoria.ACTUALIZAR,
+        AccionAuditoria.ACTUALIZAR,
         { estadoAnterior: anterior.estado, estadoNuevo: actualizado.estado },
       );
       return actualizado;
