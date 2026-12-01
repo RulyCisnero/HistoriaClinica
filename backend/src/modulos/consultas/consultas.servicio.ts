@@ -289,9 +289,6 @@ export async function finalizarConsulta(medicoId: string, usuarioId: string, con
     if (resultadoFinalizacion.count !== 1) {
       throw new ErrorAplicacion("La consulta ya fue finalizada o modificada por otra operación.", 409, "CONSULTA_YA_FINALIZADA");
     }
-    const finalizada = await transaccion.consulta.findFirstOrThrow({
-      where: { id: consultaId, medicoId },
-    });
     await transaccion.auditoria.create({
       data: {
         medicoId,
