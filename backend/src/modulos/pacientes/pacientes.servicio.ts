@@ -1,6 +1,5 @@
 import {
   AccionAuditoria,
-  EstadoPaciente,
   Prisma,
 } from "@prisma/client";
 import { baseDeDatos } from "../../configuracion/baseDeDatos.js";
@@ -146,11 +145,7 @@ export async function crearPaciente(medicoId: string, datos: DatosCrearPaciente,
           entidad: "PACIENTE",
           registroId: paciente.id,
           accion: AccionAuditoria.CREAR,
-          datosNuevos: {
-            dni: paciente.dni,
-            nombre: paciente.nombre,
-            apellido: paciente.apellido,
-          },
+          datosNuevos: { campos: ["dni", "nombre", "apellido"] },
         },
       });
       return paciente;
@@ -197,12 +192,8 @@ export async function actualizarPaciente(
         entidad: "PACIENTE",
         registroId: pacienteId,
         accion: AccionAuditoria.ACTUALIZAR,
-        datosAnteriores: { nombre: anterior.nombre, apellido: anterior.apellido, estado: anterior.estado },
-        datosNuevos: {
-          nombre: paciente.nombre,
-          apellido: paciente.apellido,
-          estado: paciente.estado,
-        },
+        datosAnteriores: { estado: anterior.estado },
+        datosNuevos: { camposModificados: Object.keys(datos), estado: paciente.estado },
       },
     });
     return paciente;
