@@ -350,7 +350,7 @@ export async function crearAusencia(
       }
       if (turnos.length > 0) {
         throw errorConflicto(
-          "Hay turnos pendientes o confirmados dentro de la ausencia. Reprogramalos o cancelalos antes de registrarla.",
+          "Hay turnos que ocupan ese período. Reprogramalos o cancelalos antes de registrar la ausencia.",
           "TURNOS_EN_AUSENCIA",
         );
       }
