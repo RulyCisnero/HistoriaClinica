@@ -47,7 +47,7 @@ export async function listarPacientes(
   filtros: FiltrosPacientes,
 ) {
   const termino = filtros.q?.trim();
-  const dni = termino?.replace(/[.\\s-]/g, "");
+  const dni = termino?.replace(/[.\s-]/g, "");
   const where: Prisma.PacienteWhereInput = {
     medicoId,
     ...(filtros.estado ? { estado: filtros.estado } : {}),
