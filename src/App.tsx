@@ -16,6 +16,8 @@ import { Modal } from "./components/shared/Modal";
 import { FormField } from "./components/shared/FormField";
 import { useEffect, useMemo, useState } from "react";
 import { cerrarSesion, obtenerSesion, type UsuarioAutenticado } from "./services/autenticacion";
+import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, crearCobertura as crearCoberturaApi } from "./services/pacientes";
+import { ErrorApi } from "./services/api";
 
 export default function App() {
   const [specialty, setSpecialty] = useState<Specialty>("Urología");
@@ -24,10 +26,10 @@ export default function App() {
   const [verificandoSesion, setVerificandoSesion] = useState(true);
   const [section, setSection] = useState<Section>("Inicio");
   const [mobileNav, setMobileNav] = useState(false);
-  const [patientsBySpecialty, setPatientsBySpecialty] = useState<Record<Specialty, Patient[]>>({ Urología: initialPatients, Reumatología: rheumPatients });
-  const [appointmentsBySpecialty, setAppointmentsBySpecialty] = useState<Record<Specialty, Appointment[]>>({ Urología: initialAppointments, Reumatología: rheumAppointments });
-  const [consultationsBySpecialty, setConsultationsBySpecialty] = useState<Record<Specialty, Consultation[]>>({ Urología: initialConsultations, Reumatología: rheumConsultations });
-  const [documentsBySpecialty, setDocumentsBySpecialty] = useState<Record<Specialty, ClinicalDocument[]>>({ Urología: initialDocuments, Reumatología: [] });
+  const [patientsBySpecialty, setPatientsBySpecialty] = useState<Record<Specialty, Patient[]>>({ Urología: [], Reumatología: [] });
+  const [appointmentsBySpecialty, setAppointmentsBySpecialty] = useState<Record<Specialty, Appointment[]>>({ Urología: [], Reumatología: [] });
+  const [consultationsBySpecialty, setConsultationsBySpecialty] = useState<Record<Specialty, Consultation[]>>({ Urología: [], Reumatología: [] });
+  const [documentsBySpecialty, setDocumentsBySpecialty] = useState<Record<Specialty, ClinicalDocument[]>>({ Urología: [], Reumatología: [] });
   const patients = patientsBySpecialty[specialty];
   const appointments = appointmentsBySpecialty[specialty];
   const consultations = consultationsBySpecialty[specialty];
@@ -36,12 +38,14 @@ export default function App() {
   const setAppointments = (update: Appointment[] | ((current: Appointment[]) => Appointment[])) => setAppointmentsBySpecialty(current => ({ ...current, [specialty]: typeof update === "function" ? update(current[specialty]) : update }));
   const setConsultations = (update: Consultation[] | ((current: Consultation[]) => Consultation[])) => setConsultationsBySpecialty(current => ({ ...current, [specialty]: typeof update === "function" ? update(current[specialty]) : update }));
   const setDocuments = (update: ClinicalDocument[] | ((current: ClinicalDocument[]) => ClinicalDocument[])) => setDocumentsBySpecialty(current => ({ ...current, [specialty]: typeof update === "function" ? update(current[specialty]) : update }));
-  const [selectedPatient, setSelectedPatient] = useState<number | null>(null);
+  const [selectedPatient, setSelectedPatient] = useState<string | number | null>(null);
+  const [cargandoPacientes, setCargandoPacientes] = useState(false);
+  const [errorPacientes, setErrorPacientes] = useState("");
   const [patientTab, setPatientTab] = useState<"Resumen" | "Historia clínica" | "Antecedentes" | "Documentos">("Resumen");
   const [search, setSearch] = useState("");
   const [showPatientForm, setShowPatientForm] = useState(false) 
   const [showCoverageForm, setShowCoverageForm] = useState(false);
-  const [coverageDraft, setCoverageDraft] = useState({ provider: "", plan: "", memberNumber: "" });
+  const [coverageDraft, setCoverageDraft] = useState({ provider: "", plan: "", memberNumber: "", validFrom: today });
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
   const [showConsultationPatientPicker, setShowConsultationPatientPicker] = useState(false);
   const [consultationPatientSearch, setConsultationPatientSearch] = useState("");
@@ -56,7 +60,7 @@ export default function App() {
   const [appointmentDraft, setAppointmentDraft] = useState({ patientId: "1", date: today, time: "13:00", reason: "" });
   const [documentSearch, setDocumentSearch] = useState("");
   const [showDocumentUpload, setShowDocumentUpload] = useState(false);
-  const [documentPatientId, setDocumentPatientId] = useState<number | undefined>(undefined);
+  const [documentPatientId, setDocumentPatientId] = useState<string | number | undefined>(undefined);
 
   useEffect(() => {
     let vigente = true;
@@ -78,6 +82,35 @@ export default function App() {
       });
     return () => { vigente = false; };
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !usuario) return;
+    const controlador = new AbortController();
+    setCargandoPacientes(true);
+    setErrorPacientes("");
+    listarPacientes(search, controlador.signal)
+      .then(({ pacientes }) => setPatientsBySpecialty(current => ({ ...current, [specialty]: pacientes })))
+      .catch((error: unknown) => {
+        if (controlador.signal.aborted) return;
+        setErrorPacientes(error instanceof Error ? error.message : "No se pudieron cargar los pacientes.");
+      })
+      .finally(() => { if (!controlador.signal.aborted) setCargandoPacientes(false); });
+    return () => controlador.abort();
+  }, [isAuthenticated, usuario?.id, specialty, search]);
+
+  useEffect(() => {
+    if (!selectedPatient || typeof selectedPatient !== "string" || !isAuthenticated) return;
+    let vigente = true;
+    obtenerPaciente(selectedPatient)
+      .then(paciente => {
+        if (vigente) setPatientsBySpecialty(current => ({
+          ...current,
+          [specialty]: current[specialty].map(item => item.id === paciente.id ? paciente : item),
+        }));
+      })
+      .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudo cargar la ficha."); });
+    return () => { vigente = false; };
+  }, [selectedPatient, isAuthenticated, specialty]);
 
   const doctor = {
     name: usuario ? `${usuario.nombre} ${usuario.apellido}` : "",
@@ -125,32 +158,59 @@ export default function App() {
     setConsultations(items => [...items.filter(c => c.id !== activeConsultation.id), { ...activeConsultation, status: "Finalizada" }]);
     setShowConsultation(false); setPreview(false); setActiveConsultation(null); notify("Evolución finalizada y bloqueada para edición.");
   };
-  const addPatient = () => {
-    if (!patientDraft.dni || !patientDraft.firstName || !patientDraft.lastName || !patientDraft.birth) return;
-    if (patients.some(p => p.dni === patientDraft.dni)) { notify("Ya existe un paciente con ese DNI en este registro."); return; }
-    const { insuranceProvider, insurancePlan, memberNumber, ...patientData } = patientDraft;
+  const addPatient = async () => {
+    if (!patientDraft.dni.trim() || !patientDraft.firstName.trim() || !patientDraft.lastName.trim() || !patientDraft.birth) {
+      notify("Completá DNI, nombre, apellido y fecha de nacimiento.");
+      return;
+    }
+    const { insuranceProvider, insurancePlan, memberNumber, ...datos } = patientDraft;
     if ((insuranceProvider.trim() || insurancePlan.trim() || memberNumber.trim()) && (!insuranceProvider.trim() || !memberNumber.trim())) {
       notify("Para registrar una cobertura, completá obra social/prepaga y número de asociado.");
       return;
     }
-    const coverage = insuranceProvider.trim() && memberNumber.trim()
-      ? [{ id: Date.now(), provider: insuranceProvider.trim(), plan: insurancePlan.trim() || "Sin plan informado", memberNumber: memberNumber.trim(), status: "Activa" as const }]
-      : [];
-    const created: Patient = { id: Date.now(), ...patientData, insuranceCoverages: coverage, lastVisit: "—", status: "Nuevo", personal: "Sin antecedentes cargados.", family: "Sin antecedentes cargados.", allergies: "Sin datos cargados.", medication: "Sin datos cargados." };
-    setPatients(items => [created, ...items]); setShowPatientForm(false); setPatientDraft({ dni: "", firstName: "", lastName: "", birth: "", phone: "", email: "", insuranceProvider: "", insurancePlan: "", memberNumber: "" });
-    setSelectedPatient(created.id); setPatientTab("Resumen"); notify("Paciente agregado al registro de esta especialidad.");
+    try {
+      const creado = await crearPacienteApi({
+        dni: datos.dni, nombre: datos.firstName, apellido: datos.lastName,
+        fechaNacimiento: datos.birth, telefono: datos.phone.trim() || undefined,
+        email: datos.email.trim() || undefined,
+      });
+      let paciente = creado;
+      if (insuranceProvider.trim() && memberNumber.trim()) {
+        paciente = await crearCoberturaApi(creado.id as string, {
+          prestador: insuranceProvider.trim(), plan: insurancePlan.trim() || undefined,
+          numeroAfiliado: memberNumber.trim(), vigenteDesde: today,
+        });
+      } else {
+        paciente = await obtenerPaciente(creado.id as string);
+      }
+      setPatientsBySpecialty(current => ({ ...current, [specialty]: [paciente, ...current[specialty].filter(item => item.id !== paciente.id)] }));
+      setShowPatientForm(false);
+      setPatientDraft({ dni: "", firstName: "", lastName: "", birth: "", phone: "", email: "", insuranceProvider: "", insurancePlan: "", memberNumber: "" });
+      setSelectedPatient(paciente.id);
+      setPatientTab("Resumen");
+      notify("Paciente guardado correctamente.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo guardar el paciente.");
+    }
   };
-  const addCoverage = () => {
+  const addCoverage = async () => {
     if (!selected) return;
-    if (!coverageDraft.provider.trim() || !coverageDraft.memberNumber.trim()) {
-      notify("Completá obra social/prepaga y número de asociado.");
+    if (!coverageDraft.provider.trim() || !coverageDraft.memberNumber.trim() || !coverageDraft.validFrom) {
+      notify("Completá prestador, número de asociado y fecha de inicio.");
       return;
     }
-    const coverage = { id: Date.now(), provider: coverageDraft.provider.trim(), plan: coverageDraft.plan.trim() || "Sin plan informado", memberNumber: coverageDraft.memberNumber.trim(), status: "Activa" as const };
-    setPatients(items => items.map(patient => patient.id === selected.id ? { ...patient, insuranceCoverages: [...(patient.insuranceCoverages ?? []), coverage] } : patient));
-    setShowCoverageForm(false);
-    setCoverageDraft({ provider: "", plan: "", memberNumber: "" });
-    notify("Cobertura agregada a la ficha del paciente.");
+    try {
+      const paciente = await crearCoberturaApi(String(selected.id), {
+        prestador: coverageDraft.provider.trim(), plan: coverageDraft.plan.trim() || undefined,
+        numeroAfiliado: coverageDraft.memberNumber.trim(), vigenteDesde: coverageDraft.validFrom,
+      });
+      setPatientsBySpecialty(current => ({ ...current, [specialty]: current[specialty].map(item => item.id === paciente.id ? paciente : item) }));
+      setShowCoverageForm(false);
+      setCoverageDraft({ provider: "", plan: "", memberNumber: "", validFrom: today });
+      notify("Cobertura registrada correctamente.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo registrar la cobertura.");
+    }
   };
 
   const handleLogout = async () => {
@@ -212,7 +272,7 @@ export default function App() {
         {selected ? <PatientProfile patient={selected} consultations={consultations.filter(c => c.patientId === selected.id)} documents={documents.filter(document => document.patientId === selected.id)} onUploadDocument={() => openDocumentUpload(selected.id)} tab={patientTab} setTab={setPatientTab} onBack={() => setSelectedPatient(null)} onConsult={() => openConsultation(selected.id)} onAddCoverage={() => setShowCoverageForm(true)} onRectify={setRectify} /> :
           section === "Inicio" ? <DashboardPage doctor={doctor} appointments={todayAppointments} patients={patients} pending={pending} drafts={drafts} onNavigate={go} onPatient={setSelectedPatient} onAppointment={updateAppointment} onStart={openConsultation} onNewConsultation={() => { setConsultationPatientSearch(""); setShowConsultationPatientPicker(true); }} onNewAppointment={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} /> :
             section === "Agenda" ? <AgendaPage appointments={visibleAppointments} patients={patients} date={agendaDate} setDate={setAgendaDate} view={agendaView} setView={setAgendaView} onNew={() => setShowAppointmentForm(true)} onPatient={setSelectedPatient} onStatus={updateAppointment} onStart={openConsultation} /> :
-              section === "Pacientes" ? <PatientsPage patients={visiblePatients} search={search} setSearch={setSearch} onNew={() => setShowPatientForm(true)} onOpen={setSelectedPatient} /> :
+              section === "Pacientes" ? <PatientsPage patients={visiblePatients} search={search} setSearch={setSearch} onNew={() => setShowPatientForm(true)} onOpen={setSelectedPatient} loading={cargandoPacientes} error={errorPacientes} /> :
                 section === "Consultas" ? <ConsultationsPage consultations={consultations} patients={patients} onOpen={c => { setActiveConsultation(c); setShowConsultation(true); }} onRectify={setRectify} /> :
                   section === "Documentos" ? <DocumentsPage patients={patients} documents={documents} consultations={consultations} search={documentSearch} setSearch={setDocumentSearch} onUpload={() => openDocumentUpload()} /> :
                     <SettingsPage doctor={doctor} specialty={specialty} />}
@@ -255,7 +315,7 @@ export default function App() {
       <div className="form-stack">
         <FormField label="Obra social o prepaga *"><input value={coverageDraft.provider} onChange={e => setCoverageDraft({ ...coverageDraft, provider: e.target.value })} placeholder="Ej. OSDE, IOMA, Swiss Medical" /></FormField>
         <FormField label="Plan"><input value={coverageDraft.plan} onChange={e => setCoverageDraft({ ...coverageDraft, plan: e.target.value })} placeholder="Nombre o código del plan" /></FormField>
-        <FormField label="Número de asociado *"><input value={coverageDraft.memberNumber} onChange={e => setCoverageDraft({ ...coverageDraft, memberNumber: e.target.value })} placeholder="Número de afiliado" /></FormField>
+        <FormField label="Número de asociado *"><input value={coverageDraft.memberNumber} onChange={e => setCoverageDraft({ ...coverageDraft, memberNumber: e.target.value })} placeholder="Número de afiliado" /></FormField><FormField label="Vigente desde *"><input type="date" value={coverageDraft.validFrom} onChange={e => setCoverageDraft({ ...coverageDraft, validFrom: e.target.value })} /></FormField>
       </div>
       <div className="modal-actions"><button className="btn secondary" onClick={() => setShowCoverageForm(false)}>Cancelar</button><button className="btn primary" onClick={addCoverage}><Plus size={16}/> Agregar cobertura</button></div>
     </Modal>}
