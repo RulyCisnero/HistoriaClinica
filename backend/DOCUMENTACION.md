@@ -605,7 +605,40 @@ No hay endpoint público para crear cuentas ni para elegir especialidad. La espe
 
 Esta primera implementación es una base de desarrollo y no constituye una certificación de seguridad ni habilita el uso con información clínica real.
 
-## 17. Estado actual y próximos pasos
+## 17. Módulo de pacientes: primera capa de API
+
+El módulo `pacientes` se registra bajo `/api/v1/pacientes`. Todas sus rutas requieren una sesión vigente y las operaciones que modifican datos también validan el origen de la solicitud.
+
+| Método | Ruta | Función |
+|---|---|---|
+| GET | `/api/v1/pacientes` | Búsqueda paginada por DNI, nombre y apellido; filtro por estado |
+| POST | `/api/v1/pacientes` | Alta de paciente |
+| GET | `/api/v1/pacientes/:pacienteId` | Ficha, antecedentes y coberturas |
+| PATCH | `/api/v1/pacientes/:pacienteId` | Actualización de datos y estado |
+| POST | `/api/v1/pacientes/:pacienteId/antecedentes` | Alta de antecedente |
+| PATCH | `/api/v1/pacientes/:pacienteId/antecedentes/:antecedenteId` | Edición o inactivación de antecedente |
+| POST | `/api/v1/pacientes/:pacienteId/coberturas` | Alta de cobertura |
+| POST | `/api/v1/pacientes/:pacienteId/coberturas/:coberturaId/finalizar` | Cierre de vigencia |
+
+### Aislamiento y validaciones
+
+- El `medicoId` y el `usuarioId` se obtienen exclusivamente de la sesión; el contrato rechaza propiedades adicionales.
+- Cada búsqueda y operación de paciente filtra por el médico autenticado.
+- El DNI se normaliza quitando puntos, espacios y guiones; la unicidad se mantiene por médico.
+- Las respuestas no incluyen hashes de contraseñas ni tokens.
+- Las entradas se validan con Zod, incluyendo UUID, fechas, email, longitudes y paginación.
+- Las bajas de pacientes y antecedentes son lógicas; se conserva el registro.
+- El historial de coberturas no se sobrescribe: se finaliza la vigencia y se crea un nuevo registro.
+- Se auditan altas, modificaciones y accesos a la ficha. La auditoría registra metadatos de la acción y evita copiar datos clínicos completos.
+- La creación de coberturas se ejecuta con aislamiento Serializable para reducir conflictos concurrentes al mantener una única cobertura activa por paciente y médico.
+
+La validación de aplicación no reemplaza restricciones de base de datos. Antes de migrar se deben agregar y probar restricciones SQL para reglas que dependan de índices parciales y rangos de fechas. La primera migración sigue pendiente.
+
+## 18. Estado actual y próximos pasos
+
+### Implementado en el esquema Prisma y API inicial
+
+- API inicial de pacientes, antecedentes y coberturas, protegida por sesión y con aislamiento por médico.
 
 ### Implementado en el esquema Prisma
 
