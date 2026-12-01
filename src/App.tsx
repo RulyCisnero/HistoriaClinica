@@ -1,6 +1,6 @@
 import { CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronRight, Eye, HeartPulse, LockKeyhole, Menu, Plus, Save, ShieldCheck, X, AlertCircle, Bell } from "lucide-react";
 import type { Appointment, AppointmentStatus, ClinicalDocument, ClinicalDocumentCategory, Consultation, Identificador, Patient, Section, Specialty } from "./types";
-import { fechaActualArgentina, fechaHoraArgentina } from "./utils/fechas";
+import { fechaActualArgentina, fechaHoraArgentina, rangoAgenda } from "./utils/fechas";
 import { fullName, formatDate, patientById } from "./utils/formatters";
 import { navItems } from "./data/navigation";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
@@ -161,13 +161,16 @@ export default function App() {
   useEffect(() => {
     if (!isAuthenticated || !usuario || (section !== "Inicio" && section !== "Agenda")) return;
     let vigente = true;
-    consultarAgenda(agendaDate, agendaDate)
+    const rango = section === "Inicio"
+      ? { desde: today, hasta: today }
+      : rangoAgenda(agendaDate, agendaView);
+    consultarAgenda(rango.desde, rango.hasta)
       .then(({ turnos }) => {
         if (vigente) setAppointmentsBySpecialty(current => ({ ...current, [specialty]: turnos }));
       })
       .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudo cargar la agenda."); });
     return () => { vigente = false; };
-  }, [isAuthenticated, usuario?.id, section, specialty, agendaDate]);
+  }, [isAuthenticated, usuario?.id, section, specialty, agendaDate, agendaView]);
 
   useEffect(() => {
     if (!isAuthenticated || !usuario) return;
@@ -203,7 +206,7 @@ export default function App() {
   const visiblePatients = useMemo(() => patients.filter(p =>
     `${p.dni} ${p.firstName} ${p.lastName}`.toLowerCase().includes(search.toLowerCase())
   ), [patients, search]);
-  const visibleAppointments = appointments.filter(a => a.date === agendaDate && a.status !== "Cancelado").sort((a, b) => a.time.localeCompare(b.time));
+  const visibleAppointments = appointments.filter(a => (agendaView !== "Día" || a.date === agendaDate) && a.status !== "Cancelado").sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   const selected = selectedPatient ? patients.find(p => p.id === selectedPatient) : null;
   const todayAppointments = appointments.filter(a => a.date === today && a.status !== "Cancelado");
   const pending = todayAppointments.filter(a => a.status === "Pendiente").length;
