@@ -3,9 +3,7 @@ import {
   scrypt as scryptFuncion,
   timingSafeEqual,
 } from "node:crypto";
-import { promisify } from "node:util";
 
-const scrypt = promisify(scryptFuncion);
 const LONGITUD_HASH = 64;
 const PARAMETROS_SCRYPT = {
   N: 16_384,
@@ -15,8 +13,15 @@ const PARAMETROS_SCRYPT = {
 };
 
 async function derivarClave(clave: string, sal: string): Promise<Buffer> {
-  const resultado = await scrypt(clave, sal, LONGITUD_HASH, PARAMETROS_SCRYPT);
-  return Buffer.from(resultado);
+  return new Promise<Buffer>((resolver, rechazar) => {
+    scryptFuncion(clave, sal, LONGITUD_HASH, PARAMETROS_SCRYPT, (error, resultado) => {
+      if (error) {
+        rechazar(error);
+        return;
+      }
+      resolver(resultado);
+    });
+  });
 }
 
 /**
