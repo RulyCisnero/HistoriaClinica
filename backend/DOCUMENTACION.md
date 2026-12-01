@@ -660,7 +660,7 @@ El módulo se registra bajo `/api/v1/agenda`. Todas las rutas requieren una sesi
 - Solo se reservan pacientes activos pertenecientes al médico autenticado.
 - La reprogramación actualiza el turno existente y agrega el cambio al historial.
 - Las transiciones de estado son explícitas; los estados atendido, cancelado y ausente son terminales.
-- Las ausencias no se registran si ya existen turnos pendientes o confirmados dentro del período; tampoco se permiten ausencias superpuestas.
+- Las ausencias no se registran si ya existen turnos que ocupan ese horario (pendientes, confirmados, atendidos o ausentes); tampoco se permiten ausencias superpuestas.
 - Las operaciones críticas usan transacciones Serializable y devuelven conflicto recuperable cuando PostgreSQL detecta concurrencia.
 - La consulta de agenda limita el rango a 32 días y devuelve datos del paciente acotados a lo necesario para la agenda.
 - Se auditan altas y cambios de horarios, ausencias y turnos. El historial de turnos conserva fechas y estados anteriores/nuevos.
@@ -669,7 +669,7 @@ El módulo se registra bajo `/api/v1/agenda`. Todas las rutas requieren una sesi
 
 La validación en servicio reduce conflictos, pero no sustituye una restricción de base de datos. Antes de la primera migración se debe incorporar y probar una restricción PostgreSQL de exclusión para impedir solapamientos incluso ante escrituras concurrentes externas, excluyendo turnos cancelados. También deben revisarse índices y reglas de coherencia temporal mediante SQL de migración.
 
-La edición de horarios no cancela ni reprograma automáticamente turnos ya cargados. Antes de modificar horarios con agenda futura, el flujo de interfaz deberá advertir y resolver los turnos afectados.
+La API rechaza cambios de horarios que dejen turnos futuros pendientes o confirmados fuera de los rangos activos resultantes. La interfaz deberá explicar el conflicto y facilitar su resolución manual.
 
 ## 19. Estado actual y próximos pasos
 
