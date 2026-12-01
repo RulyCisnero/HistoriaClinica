@@ -676,6 +676,7 @@ La edición de horarios no cancela ni reprograma automáticamente turnos ya carg
 ### Implementado en el esquema Prisma y API inicial
 
 - API inicial de pacientes, antecedentes y coberturas, protegida por sesión y con aislamiento por médico.
+- API inicial de agenda, horarios, ausencias, turnos e historial, con duración fija, validaciones de disponibilidad y auditoría.
 
 ### Implementado en el esquema Prisma
 
@@ -693,7 +694,7 @@ La edición de horarios no cancela ni reprograma automáticamente turnos ya carg
 2. Corregir los errores que aparezcan y completar pruebas de integración con PostgreSQL de desarrollo.
 3. Revisar la configuración de Neon y comprobar el endpoint de salud sin ejecutar migraciones.
 4. Completar pruebas de aislamiento entre los dos profesionales para pacientes, antecedentes y coberturas.
-5. Incorporar agenda y turnos a nivel de API, incluyendo reglas de horario, duración fija y solapamientos.
+5. Completar pruebas de integración y restricciones SQL de agenda para impedir solapamientos a nivel de base de datos.
 6. Incorporar consultas, formularios específicos por especialidad, diagnósticos y rectificaciones.
 7. Incorporar documentos clínicos con almacenamiento privado y auditoría de acceso.
 8. Revisar restricciones SQL adicionales y aprobar el modelo relacional antes de crear la primera migración.
