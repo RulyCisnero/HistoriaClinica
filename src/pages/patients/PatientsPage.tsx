@@ -15,6 +15,11 @@ export function PatientProfile({
   onBack,
   onConsult,
   onAddCoverage,
+  onEdit,
+  onAddAntecedent,
+  onToggleAntecedent,
+  onFinishCoverage,
+  loading,
   onRectify,
   onUploadDocument,
 }: {
@@ -26,6 +31,11 @@ export function PatientProfile({
   onBack: () => void;
   onConsult: () => void;
   onAddCoverage: () => void;
+  onEdit: () => void;
+  onAddAntecedent: () => void;
+  onToggleAntecedent: (id: string, active: boolean) => void;
+  onFinishCoverage: (id: string | number) => void;
+  loading: boolean;
   onRectify: (c: Consultation) => void;
   onUploadDocument: () => void;
 }) {
@@ -34,16 +44,20 @@ export function PatientProfile({
       <button className="back-link" onClick={onBack}><ChevronLeft size={16} /> Volver a pacientes</button>
       <div className="patient-profile-head">
         <div className="patient-heading"><div className="avatar profile-avatar">{initials(p)}</div><div><div className="eyebrow">FICHA DEL PACIENTE</div><h1>{fullName(p)}</h1><p>DNI {p.dni} · Nacimiento {formatDate(p.birth)}</p></div></div>
-        <div className="profile-actions"><button className="btn secondary" onClick={() => alert("La edición de datos se habilitará con persistencia.")}><Pencil size={15} /> Editar ficha</button><button className="btn primary" onClick={onConsult}><Plus size={16} /> Nueva consulta</button></div>
+        <div className="profile-actions"><button className="btn secondary" onClick={onEdit}><Pencil size={15} /> Editar ficha</button><button className="btn primary" onClick={onConsult}><Plus size={16} /> Nueva consulta</button></div>
       </div>
       <div className="patient-tabs">{(["Resumen", "Historia clínica", "Antecedentes", "Documentos"] as const).map(t => <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab === "Resumen" && <div className="patient-detail-grid">
-        <section className="panel detail-card"><h2>Datos de contacto</h2><Info label="Teléfono" value={p.phone || "No registrado"} /><Info label="Email" value={p.email || "No registrado"} /><Info label="Estado" value={p.status} /><Info label="Última consulta" value={p.lastVisit} /><Info label="Obra social / prepaga" value={(p.insuranceCoverages ?? []).filter(c => c.status === "Activa").map(c => `${c.provider} · ${c.plan} · Asociado ${c.memberNumber}`).join(" | ") || "Sin cobertura registrada"} /><div className="coverage-profile-action"><button className="text-action" onClick={onAddCoverage}><Plus size={14} /> Agregar cobertura</button></div></section>
+        <section className="panel detail-card"><h2>Datos de contacto</h2><Info label="Teléfono" value={p.phone || "No registrado"} /><Info label="Email" value={p.email || "No registrado"} /><Info label="Estado" value={p.status} /><Info label="Última consulta" value={p.lastVisit} /><div className="coverage-history"><strong>Obras sociales y prepagas</strong>{(p.insuranceCoverages ?? []).length === 0 && <p>Sin coberturas registradas.</p>}{(p.insuranceCoverages ?? []).map(c => <div className="coverage-history-item" key={c.id}><span><b>{c.provider}</b> · {c.plan} · Asociado {c.memberNumber}</span><StatusPill status={c.status}/>{c.status === "Activa" && <button className="text-action" onClick={() => onFinishCoverage(c.id)}>Finalizar vigencia</button>}</div>)}<div className="coverage-profile-action"><button className="text-action" onClick={onAddCoverage}><Plus size={14}/> Agregar cobertura</button></div></div></section>
         <section className="panel detail-card"><div className="panel-heading"><div><h2>Antecedentes</h2><p>Referencia clínica del paciente</p></div><button className="text-action" onClick={() => setTab("Antecedentes")}>Ver todos <ArrowUpRight size={14} /></button></div><Info label="Personales" value={p.personal} /><Info label="Alergias" value={p.allergies} /><Info label="Medicación habitual" value={p.medication} /></section>
         <section className="panel detail-card wide-detail"><div className="panel-heading"><div><h2>Actividad clínica reciente</h2><p>Últimos registros del paciente</p></div><button className="text-action" onClick={() => setTab("Historia clínica")}>Ver historia <ArrowUpRight size={14} /></button></div>{consultations.slice(0, 3).map(c => <TimelineItem key={c.id} c={c} />)}{consultations.length === 0 && <EmptyState icon={ClipboardList} title="Sin consultas registradas" text="Podés iniciar la primera consulta desde esta ficha." />}</section>
       </div>}
       {tab === "Historia clínica" && <section className="panel detail-card"><div className="panel-heading"><div><h2>Consultas</h2><p>Registros de atención del paciente</p></div><button className="btn primary small-btn" onClick={onConsult}><Plus size={15} /> Nueva consulta</button></div>{consultations.map(c => <div key={c.id}><TimelineItem c={c} />{c.status === "Finalizada" && !c.rectification && <button className="text-action timeline-action" onClick={() => onRectify(c)}>Registrar rectificación <ArrowUpRight size={14} /></button>}</div>)}{consultations.length === 0 && <EmptyState icon={ClipboardList} title="Sin consultas registradas" text="Las consultas finalizadas aparecerán aquí." />}</section>}
-      {tab === "Antecedentes" && <section className="panel detail-card"><div className="panel-heading"><div><h2>Antecedentes del paciente</h2><p>Información de referencia editable en el perfil</p></div><button className="btn secondary small-btn" onClick={() => alert("La edición con auditoría se conectará al backend.")}><Pencil size={15} /> Editar antecedentes</button></div><Info label="Antecedentes personales" value={p.personal} /><Info label="Antecedentes familiares" value={p.family} /><Info label="Alergias" value={p.allergies} /><Info label="Medicación habitual" value={p.medication} /><div className="notice info">Estos antecedentes se consultan como referencia y no se copian automáticamente en cada evolución.</div></section>}
+      {tab === "Antecedentes" && <section className="panel detail-card"><div className="panel-heading"><div><h2>Antecedentes del paciente</h2><p>Información de referencia editable en el perfil</p></div><button className="btn primary small-btn" onClick={onAddAntecedent}><Plus size={15}/> Agregar antecedente</button></div>
+        {loading && <p className="form-hint">Cargando antecedentes...</p>}
+        {(p.antecedentes ?? []).length === 0 && !loading && <EmptyState icon={ClipboardList} title="Sin antecedentes registrados" text="Agregá antecedentes personales, familiares, alergias o medicación habitual."/>}
+        {(p.antecedentes ?? []).map(a => <div className="antecedent-record" key={a.id}><div><strong>{({PERSONAL:"Personal",FAMILIAR:"Familiar",ALERGIA:"Alergia",MEDICACION_HABITUAL:"Medicación habitual",OTRO:"Otro"})[a.category]}</strong><p>{a.description}</p><small>{a.startDate ? `Desde ${formatDate(a.startDate)}` : "Sin fecha de inicio"}{a.endDate ? ` · Hasta ${formatDate(a.endDate)}` : ""}</small></div><StatusPill status={a.active ? "Activo" : "Inactivo"}/><button className="text-action" onClick={() => onToggleAntecedent(a.id, !a.active)}>{a.active ? "Desactivar" : "Reactivar"}</button></div>)}
+        <div className="notice info">Estos antecedentes se consultan como referencia y no se copian automáticamente en cada evolución.</div></section>}
       {tab === "Documentos" && <PatientDocumentsPanel patient={p} documents={documents} consultations={consultations} onUpload={onUploadDocument} />}
     </>
   );
