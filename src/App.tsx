@@ -16,7 +16,7 @@ import { Modal } from "./components/shared/Modal";
 import { FormField } from "./components/shared/FormField";
 import { useEffect, useMemo, useState } from "react";
 import { cerrarSesion, obtenerSesion, type UsuarioAutenticado } from "./services/autenticacion";
-import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, crearCobertura as crearCoberturaApi } from "./services/pacientes";
+import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, actualizarPaciente as actualizarPacienteApi, crearAntecedente as crearAntecedenteApi, actualizarAntecedente as actualizarAntecedenteApi, crearCobertura as crearCoberturaApi, finalizarCobertura as finalizarCoberturaApi } from "./services/pacientes";
 import { listarDocumentos, subirDocumento } from "./services/documentos";
 
 export default function App() {
@@ -45,6 +45,10 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [showPatientForm, setShowPatientForm] = useState(false) 
   const [showCoverageForm, setShowCoverageForm] = useState(false);
+  const [showEditPatientForm, setShowEditPatientForm] = useState(false);
+  const [showAntecedentForm, setShowAntecedentForm] = useState(false);
+  const [editPatientDraft, setEditPatientDraft] = useState({ firstName: "", lastName: "", birth: "", phone: "", email: "" });
+  const [antecedentDraft, setAntecedentDraft] = useState({ category: "PERSONAL" as "PERSONAL" | "FAMILIAR" | "ALERGIA" | "MEDICACION_HABITUAL" | "OTRO", description: "", startDate: "", endDate: "" });
   const [coverageDraft, setCoverageDraft] = useState({ provider: "", plan: "", memberNumber: "", validFrom: today });
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
   const [showConsultationPatientPicker, setShowConsultationPatientPicker] = useState(false);
@@ -61,6 +65,7 @@ export default function App() {
   const [documentSearch, setDocumentSearch] = useState("");
   const [showDocumentUpload, setShowDocumentUpload] = useState(false);
   const [documentPatientId, setDocumentPatientId] = useState<string | number | undefined>(undefined);
+  const [cargandoFicha, setCargandoFicha] = useState(false);
 
   useEffect(() => {
     let vigente = true;
@@ -101,6 +106,7 @@ export default function App() {
   useEffect(() => {
     if (!selectedPatient || typeof selectedPatient !== "string" || !isAuthenticated) return;
     let vigente = true;
+    setCargandoFicha(true);
     obtenerPaciente(selectedPatient)
       .then(paciente => {
         if (vigente) setPatientsBySpecialty(current => ({
@@ -108,7 +114,8 @@ export default function App() {
           [specialty]: current[specialty].map(item => item.id === paciente.id ? paciente : item),
         }));
       })
-      .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudo cargar la ficha."); });
+      .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudo cargar la ficha."); })
+      .finally(() => { if (vigente) setCargandoFicha(false); });
     return () => { vigente = false; };
   }, [selectedPatient, isAuthenticated, specialty]);
 
@@ -145,8 +152,9 @@ export default function App() {
   const go = (target: Section) => { setSection(target); setSelectedPatient(null); setMobileNav(false); };
   const openDocumentUpload = (patientId?: string | number) => { setDocumentPatientId(patientId); setShowDocumentUpload(true); };
   const addClinicalDocument = async (datos: { pacienteId: string; consultaId?: string; categoria: import("./types").ClinicalDocumentCategory; descripcion: string; archivo: File }) => {
-    const documento = await subirDocumento({
+    await subirDocumento({
       pacienteId: datos.pacienteId,
+      ...(datos.consultaId ? { consultaId: datos.consultaId } : {}),
       categoria: datos.categoria,
       descripcion: datos.descripcion,
       archivo: datos.archivo,
@@ -159,7 +167,6 @@ export default function App() {
     setShowDocumentUpload(false);
     setDocumentPatientId(undefined);
     notify("Documento guardado en el almacenamiento privado.");
-    return documento;
   };
   const updateAppointment = (id: number, status: AppointmentStatus) => {
     setAppointments(items => items.map(a => a.id === id ? { ...a, status } : a));
@@ -243,6 +250,81 @@ export default function App() {
     }
   };
 
+  const abrirEdicionPaciente = () => {
+    if (!selected) return;
+    setEditPatientDraft({
+      firstName: selected.firstName,
+      lastName: selected.lastName,
+      birth: selected.birth,
+      phone: selected.phone,
+      email: selected.email,
+    });
+    setShowEditPatientForm(true);
+  };
+
+  const guardarEdicionPaciente = async () => {
+    if (!selected) return;
+    try {
+      const paciente = await actualizarPacienteApi(String(selected.id), {
+        nombre: editPatientDraft.firstName.trim(),
+        apellido: editPatientDraft.lastName.trim(),
+        fechaNacimiento: editPatientDraft.birth || null,
+        telefono: editPatientDraft.phone.trim() || null,
+        email: editPatientDraft.email.trim() || null,
+      });
+      setPatientsBySpecialty(current => ({ ...current, [specialty]: current[specialty].map(item => item.id === paciente.id ? paciente : item) }));
+      setShowEditPatientForm(false);
+      notify("Datos del paciente actualizados.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudieron actualizar los datos.");
+    }
+  };
+
+  const guardarAntecedente = async () => {
+    if (!selected || antecedentDraft.description.trim().length < 2) {
+      notify("Ingresá una descripción de al menos dos caracteres.");
+      return;
+    }
+    try {
+      const paciente = await crearAntecedenteApi(String(selected.id), {
+        categoria: antecedentDraft.category,
+        descripcion: antecedentDraft.description.trim(),
+        ...(antecedentDraft.startDate ? { fechaInicio: antecedentDraft.startDate } : {}),
+        ...(antecedentDraft.endDate ? { fechaFin: antecedentDraft.endDate } : {}),
+      });
+      setPatientsBySpecialty(current => ({ ...current, [specialty]: current[specialty].map(item => item.id === paciente.id ? paciente : item) }));
+      setAntecedentDraft({ category: "PERSONAL", description: "", startDate: "", endDate: "" });
+      setShowAntecedentForm(false);
+      notify("Antecedente incorporado a la ficha.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo guardar el antecedente.");
+    }
+  };
+
+  const cambiarEstadoAntecedente = async (antecedenteId: string, activo: boolean) => {
+    if (!selected) return;
+    try {
+      const paciente = await actualizarAntecedenteApi(String(selected.id), antecedenteId, { activo });
+      setPatientsBySpecialty(current => ({ ...current, [specialty]: current[specialty].map(item => item.id === paciente.id ? paciente : item) }));
+      notify(activo ? "Antecedente reactivado." : "Antecedente desactivado.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo actualizar el antecedente.");
+    }
+  };
+
+  const finalizarCoberturaActual = async (coberturaId: string | number) => {
+    if (!selected) return;
+    const vigenteHasta = window.prompt("Fecha de finalización (AAAA-MM-DD):", today);
+    if (!vigenteHasta) return;
+    try {
+      const paciente = await finalizarCoberturaApi(String(selected.id), String(coberturaId), vigenteHasta);
+      setPatientsBySpecialty(current => ({ ...current, [specialty]: current[specialty].map(item => item.id === paciente.id ? paciente : item) }));
+      notify("Cobertura finalizada. El historial se conservó.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo finalizar la cobertura.");
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await cerrarSesion();
@@ -299,7 +381,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)}><Menu size={20} /></button><span className="breadcrumb">Consultorio <ChevronRight size={14} /> <strong>{section}</strong></span></div><div className="topbar-right"><span className="today-label"><CalendarDays size={15} /> Martes, 24 de noviembre de 2026</span><button className="icon-button notification" onClick={() => notify("No tenés notificaciones nuevas.")}><Bell size={18} /><i /></button><div className="avatar tiny">{doctor.initials}</div></div></header>
       <div className="page-content">
-        {selected ? <PatientProfile patient={selected} consultations={consultations.filter(c => c.patientId === selected.id)} documents={documents.filter(document => document.patientId === selected.id)} onUploadDocument={() => openDocumentUpload(selected.id)} tab={patientTab} setTab={setPatientTab} onBack={() => setSelectedPatient(null)} onConsult={() => openConsultation(selected.id)} onAddCoverage={() => setShowCoverageForm(true)} onRectify={setRectify} /> :
+        {selected ? <PatientProfile patient={selected} consultations={consultations.filter(c => c.patientId === selected.id)} documents={documents.filter(document => document.patientId === selected.id)} onUploadDocument={() => openDocumentUpload(selected.id)} tab={patientTab} setTab={setPatientTab} onBack={() => setSelectedPatient(null)} onConsult={() => openConsultation(selected.id)} onAddCoverage={() => setShowCoverageForm(true)} onEdit={abrirEdicionPaciente} onAddAntecedent={() => setShowAntecedentForm(true)} onToggleAntecedent={cambiarEstadoAntecedente} onFinishCoverage={finalizarCoberturaActual} loading={cargandoFicha} onRectify={setRectify} /> :
           section === "Inicio" ? <DashboardPage doctor={doctor} appointments={todayAppointments} patients={patients} pending={pending} drafts={drafts} onNavigate={go} onPatient={setSelectedPatient} onAppointment={updateAppointment} onStart={openConsultation} onNewConsultation={() => { setConsultationPatientSearch(""); setShowConsultationPatientPicker(true); }} onNewAppointment={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} /> :
             section === "Agenda" ? <AgendaPage appointments={visibleAppointments} patients={patients} date={agendaDate} setDate={setAgendaDate} view={agendaView} setView={setAgendaView} onNew={() => setShowAppointmentForm(true)} onPatient={setSelectedPatient} onStatus={updateAppointment} onStart={openConsultation} /> :
               section === "Pacientes" ? <PatientsPage patients={visiblePatients} search={search} setSearch={setSearch} onNew={() => setShowPatientForm(true)} onOpen={setSelectedPatient} loading={cargandoPacientes} error={errorPacientes} /> :
@@ -340,6 +422,26 @@ export default function App() {
         <FormField label="Número de asociado"><input value={patientDraft.memberNumber} onChange={e => setPatientDraft({ ...patientDraft, memberNumber: e.target.value })} placeholder="Número de afiliado" /></FormField>
         <p className="form-hint">Si no tiene cobertura, dejá estos campos vacíos. Para cargar cobertura, completá obra social/prepaga y número de asociado.</p>
       </div><div className="modal-actions"><button className="btn secondary" onClick={() => setShowPatientForm(false)}>Cancelar</button><button className="btn primary" onClick={addPatient}><Plus size={16} /> Crear paciente</button></div>
+    </Modal>}
+    {showEditPatientForm && selected && <Modal title="Editar ficha del paciente" subtitle={`Actualización de datos personales de ${fullName(selected)}.`} onClose={() => setShowEditPatientForm(false)}>
+      <div className="form-grid">
+        <FormField label="Nombre *"><input value={editPatientDraft.firstName} onChange={e => setEditPatientDraft({ ...editPatientDraft, firstName: e.target.value })}/></FormField>
+        <FormField label="Apellido *"><input value={editPatientDraft.lastName} onChange={e => setEditPatientDraft({ ...editPatientDraft, lastName: e.target.value })}/></FormField>
+        <FormField label="Fecha de nacimiento"><input type="date" value={editPatientDraft.birth} onChange={e => setEditPatientDraft({ ...editPatientDraft, birth: e.target.value })}/></FormField>
+        <FormField label="Teléfono"><input value={editPatientDraft.phone} onChange={e => setEditPatientDraft({ ...editPatientDraft, phone: e.target.value })}/></FormField>
+        <FormField label="Email"><input type="email" value={editPatientDraft.email} onChange={e => setEditPatientDraft({ ...editPatientDraft, email: e.target.value })}/></FormField>
+      </div>
+      <div className="modal-actions"><button className="btn secondary" onClick={() => setShowEditPatientForm(false)}>Cancelar</button><button className="btn primary" onClick={guardarEdicionPaciente}>Guardar cambios</button></div>
+    </Modal>}
+    {showAntecedentForm && selected && <Modal title="Agregar antecedente" subtitle="El antecedente quedará en la ficha del paciente y no se copiará automáticamente a las consultas." onClose={() => setShowAntecedentForm(false)}>
+      <div className="form-stack">
+        <FormField label="Categoría"><select value={antecedentDraft.category} onChange={e => setAntecedentDraft({ ...antecedentDraft, category: e.target.value as typeof antecedentDraft.category })}>
+          <option value="PERSONAL">Antecedente personal</option><option value="FAMILIAR">Antecedente familiar</option><option value="ALERGIA">Alergia</option><option value="MEDICACION_HABITUAL">Medicación habitual</option><option value="OTRO">Otro</option>
+        </select></FormField>
+        <FormField label="Descripción *"><textarea rows={4} value={antecedentDraft.description} onChange={e => setAntecedentDraft({ ...antecedentDraft, description: e.target.value })} placeholder="Descripción del antecedente..."/></FormField>
+        <div className="form-grid"><FormField label="Fecha de inicio"><input type="date" value={antecedentDraft.startDate} onChange={e => setAntecedentDraft({ ...antecedentDraft, startDate: e.target.value })}/></FormField><FormField label="Fecha de finalización"><input type="date" value={antecedentDraft.endDate} onChange={e => setAntecedentDraft({ ...antecedentDraft, endDate: e.target.value })}/></FormField></div>
+      </div>
+      <div className="modal-actions"><button className="btn secondary" onClick={() => setShowAntecedentForm(false)}>Cancelar</button><button className="btn primary" onClick={guardarAntecedente}>Guardar antecedente</button></div>
     </Modal>}
     {showCoverageForm && selected && <Modal title="Agregar obra social / prepaga" subtitle={`Cobertura para ${fullName(selected)}.`} onClose={() => setShowCoverageForm(false)}>
       <div className="form-stack">
