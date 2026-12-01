@@ -101,3 +101,13 @@ test("acepta reprogramaciones con zona horaria", () => {
     true,
   );
 });
+
+test("rechaza fechas de agenda inexistentes", () => {
+  assert.equal(
+    esquemaConsultarAgenda.safeParse({
+      desde: "2027-99-99",
+      hasta: "2027-12-31",
+    }).success,
+    false,
+  );
+});
