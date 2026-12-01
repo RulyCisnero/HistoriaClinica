@@ -1,4 +1,5 @@
 import type { Appointment, Consultation, Patient } from "../types";
+import { fechaActualArgentina } from "../utils/fechas";
 
 export const initialPatients: Patient[] = [
   {
@@ -80,7 +81,7 @@ export const initialPatients: Patient[] = [
   },
 ];
 
-export const today = "2026-11-24";
+export const today = fechaActualArgentina();
 export const initialAppointments: Appointment[] = [
   {
     id: 1,
