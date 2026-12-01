@@ -1,5 +1,5 @@
 import { Eye } from "lucide-react";
-import type { Appointment, AppointmentStatus, Patient } from "../../types";
+import type { Appointment, AppointmentStatus, Identificador, Patient } from "../../types";
 import { fullName, initials } from "../../utils/formatters";
 import { StatusPill } from "./StatusPill";
 export function AppointmentRow({
@@ -11,9 +11,9 @@ export function AppointmentRow({
 }: {
   appointment: Appointment;
   patient: Patient;
-  onPatient: (id: number) => void;
-  onStatus: (id: number, s: AppointmentStatus) => void;
-  onStart: (id: number, appointmentId?: number) => void;
+  onPatient: (id: Identificador) => void;
+  onStatus: (id: Identificador, s: AppointmentStatus) => void;
+  onStart: (id: Identificador, appointmentId?: Identificador) => void;
 }) {
   return (
     <div className="appointment-row">
