@@ -5,6 +5,7 @@ import { entorno } from "./configuracion/entorno.js";
 import { manejarErrores } from "./middlewares/manejarErrores.js";
 import { rutaNoEncontrada } from "./middlewares/rutaNoEncontrada.js";
 import { saludRutas } from "./modulos/salud/salud.rutas.js";
+import { autenticacionRutas } from "./modulos/autenticacion/autenticacion.rutas.js";
 
 export const aplicacion = express();
 
@@ -26,6 +27,7 @@ aplicacion.use(
 aplicacion.use(express.json({ limit: "1mb" }));
 
 aplicacion.use("/api/v1/salud", saludRutas);
+aplicacion.use("/api/v1/autenticacion", autenticacionRutas);
 
 aplicacion.use(rutaNoEncontrada);
 aplicacion.use(manejarErrores);
