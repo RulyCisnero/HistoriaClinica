@@ -329,7 +329,7 @@ export async function crearAusencia(
         transaccion.turno.findMany({
           where: {
             medicoId,
-            estado: { in: [EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO] },
+            estado: { in: estadosQueOcupanHorario },
             fechaInicio: { lt: fin },
             fechaFin: { gt: inicio },
           },
@@ -506,6 +506,16 @@ export async function cambiarEstadoTurno(
       if (!transiciones[anterior.estado].includes(datos.estado)) {
         throw new ErrorAplicacion("La transición de estado solicitada no está permitida.", 409, "TRANSICION_TURNO_INVALIDA");
       }
+      if (
+        [EstadoTurno.ATENDIDO, EstadoTurno.AUSENTE].includes(datos.estado) &&
+        anterior.fechaInicio > new Date()
+      ) {
+        throw new ErrorAplicacion(
+          "No se puede marcar como atendido o ausente un turno que todavía no comenzó.",
+          409,
+          "TURNO_FUTURO",
+        );
+      }
 
       const actualizado = await transaccion.turno.update({
         where: { id: turnoId },
@@ -536,7 +546,7 @@ export async function cambiarEstadoTurno(
         { estadoAnterior: anterior.estado, estadoNuevo: actualizado.estado },
       );
       return actualizado;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   } catch (error) {
     manejarConflictoTransaccion(error);
   }
