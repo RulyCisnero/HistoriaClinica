@@ -2414,3 +2414,7 @@ td .icon-button {
   .month-agenda-grid { grid-template-columns: repeat(7, minmax(78px, 1fr)); overflow-x: auto; }
   .month-day-cell, .month-day-empty { min-height: 82px; padding: 5px; }
 }
+
+
+.danger-action { color: #b85a5a !important; }
+.danger-action:hover { color: #963e3e !important; }
