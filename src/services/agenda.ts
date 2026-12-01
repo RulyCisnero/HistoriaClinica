@@ -15,7 +15,7 @@ type RespuestaAgenda = {
   hasta: string;
   turnos: TurnoApi[];
   ausencias: unknown[];
-  horarios: unknown[];
+  horarios: HorarioApi[];
 };
 const estadoUi: Record<TurnoApi["estado"], AppointmentStatus> = {
   PENDIENTE: "Pendiente",
