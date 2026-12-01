@@ -373,7 +373,10 @@ model Consulta {
   rectificaciones RectificacionConsulta[]
   documentos      DocumentoClinico[]
 
+  // Clave compuesta para que un documento solo pueda vincularse
+  // a una consulta del mismo médico y del mismo paciente.
   @@unique([id, medicoId])
+  @@unique([id, medicoId, pacienteId])
   @@unique([turnoId, medicoId])
   @@index([medicoId, pacienteId, fechaHora])
   @@index([medicoId, estado, fechaHora])
@@ -458,7 +461,9 @@ model DocumentoClinico {
 
   medico   Medico    @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   paciente Paciente  @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
-  consulta Consulta? @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  // La FK compuesta impide vincular un documento a una consulta
+  // que pertenezca a otro paciente o a otro médico.
+  consulta Consulta? @relation(fields: [consultaId, medicoId, pacienteId], references: [id, medicoId, pacienteId], onDelete: Restrict, onUpdate: Cascade)
   usuario  Usuario   @relation(fields: [usuarioId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([medicoId, pacienteId, creadoEn])
@@ -479,7 +484,8 @@ model Auditoria {
   creadoEn        DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   medico  Medico?  @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  // Si hay un usuario asociado, la FK exige que pertenezca al médico auditado.
+  usuario Usuario? @relation(fields: [usuarioId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([medicoId, creadoEn])
   @@index([usuarioId, creadoEn])
