@@ -1,6 +1,6 @@
 import { CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronRight, Eye, HeartPulse, LockKeyhole, Menu, Plus, Save, ShieldCheck, X, AlertCircle, Bell } from "lucide-react";
-import type { Appointment, AppointmentStatus, ClinicalDocument, Consultation, Patient, Section, Specialty } from "./types";
-import { initialPatients, initialAppointments, initialConsultations, initialDocuments, rheumPatients, rheumAppointments, rheumConsultations, today } from "./data/mockData";
+import type { Appointment, AppointmentStatus, ClinicalDocument, ClinicalDocumentCategory, Consultation, Identificador, Patient, Section, Specialty } from "./types";
+import { today } from "./data/mockData";
 import { fullName, formatDate, patientById } from "./utils/formatters";
 import { navItems } from "./data/navigation";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
@@ -124,14 +124,25 @@ export default function App() {
     let vigente = true;
     Promise.all(patients.map(paciente => listarDocumentos(String(paciente.id))))
       .then(listados => {
-        if (vigente) setDocumentsBySpecialty(current => ({
-          ...current,
-          [specialty]: listados.flat(),
-        }));
+        if (vigente) setDocumentsBySpecialty(current => ({ ...current, [specialty]: listados.flat() }));
       })
       .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudieron cargar los documentos."); });
     return () => { vigente = false; };
-  }, [isAuthenticated, section, specialty, patients.length]);
+  }, [isAuthenticated, section, specialty, patients]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !selectedPatient || typeof selectedPatient !== "string") return;
+    let vigente = true;
+    listarDocumentos(selectedPatient)
+      .then(listado => {
+        if (vigente) setDocumentsBySpecialty(current => ({
+          ...current,
+          [specialty]: [...listado, ...current[specialty].filter(item => item.patientId !== selectedPatient)],
+        }));
+      })
+      .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudieron cargar los documentos del paciente."); });
+    return () => { vigente = false; };
+  }, [isAuthenticated, selectedPatient, specialty]);
 
   const doctor = {
     name: usuario ? `${usuario.nombre} ${usuario.apellido}` : "",
@@ -151,7 +162,7 @@ export default function App() {
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
   const go = (target: Section) => { setSection(target); setSelectedPatient(null); setMobileNav(false); };
   const openDocumentUpload = (patientId?: string | number) => { setDocumentPatientId(patientId); setShowDocumentUpload(true); };
-  const addClinicalDocument = async (datos: { pacienteId: string; consultaId?: string; categoria: import("./types").ClinicalDocumentCategory; descripcion: string; archivo: File }) => {
+  const addClinicalDocument = async (datos: { pacienteId: string; consultaId?: string; categoria: ClinicalDocumentCategory; descripcion: string; archivo: File }) => {
     await subirDocumento({
       pacienteId: datos.pacienteId,
       ...(datos.consultaId ? { consultaId: datos.consultaId } : {}),
@@ -168,11 +179,11 @@ export default function App() {
     setDocumentPatientId(undefined);
     notify("Documento guardado en el almacenamiento privado.");
   };
-  const updateAppointment = (id: number, status: AppointmentStatus) => {
+  const updateAppointment = (id: Identificador, status: AppointmentStatus) => {
     setAppointments(items => items.map(a => a.id === id ? { ...a, status } : a));
     notify(`Turno actualizado: ${status.toLowerCase()}.`);
   };
-  const openConsultation = (patientId: number, appointmentId?: number) => {
+  const openConsultation = (patientId: Identificador, appointmentId?: Identificador) => {
     const patient = patients.find(p => p.id === patientId);
     if (!patient) { notify("No se encontró el paciente seleccionado."); return; }
     const existing = consultations.find(c => c.patientId === patientId && c.status === "Borrador");
@@ -345,7 +356,7 @@ export default function App() {
   };
 
   const addAppointment = () => {
-    const patientId = Number(appointmentDraft.patientId);
+    const patientId = appointmentDraft.patientId;
     if (!patientId || !appointmentDraft.date || !appointmentDraft.time) return;
     if (appointments.some(a => a.date === appointmentDraft.date && a.time === appointmentDraft.time && a.status !== "Cancelado")) { notify("Ese horario ya tiene un turno asignado."); return; }
     setAppointments(items => [...items, { id: Date.now(), patientId, date: appointmentDraft.date, time: appointmentDraft.time, reason: appointmentDraft.reason, status: "Pendiente" }]);
