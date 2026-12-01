@@ -634,7 +634,44 @@ El módulo `pacientes` se registra bajo `/api/v1/pacientes`. Todas sus rutas req
 
 La validación de aplicación no reemplaza restricciones de base de datos. Antes de migrar se deben agregar y probar restricciones SQL para reglas que dependan de índices parciales y rangos de fechas. La primera migración sigue pendiente.
 
-## 18. Estado actual y próximos pasos
+## 18. Módulo de agenda y turnos: primera capa de API
+
+El módulo se registra bajo `/api/v1/agenda`. Todas las rutas requieren una sesión válida; las operaciones que modifican información también verifican el origen de la solicitud. El profesional se obtiene siempre de la sesión.
+
+| Método | Ruta | Función |
+|---|---|---|
+| GET | `/horarios` | Listar horarios propios |
+| POST | `/horarios` | Crear rango horario semanal |
+| PATCH | `/horarios/:horarioId` | Modificar o desactivar un horario |
+| POST | `/ausencias` | Registrar ausencia |
+| GET | `/agenda?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | Consultar turnos, ausencias y horarios |
+| POST | `/turnos` | Crear turno pendiente |
+| PATCH | `/turnos/:turnoId/reprogramar` | Reprogramar el mismo turno |
+| PATCH | `/turnos/:turnoId/estado` | Confirmar, atender, cancelar o marcar ausente |
+| GET | `/turnos/:turnoId/historial` | Consultar historial de cambios |
+
+### Reglas de negocio aplicadas
+
+- Duración fija de 30 minutos, calculada por el servidor; el cliente no puede enviar una duración alternativa.
+- Las fechas de turnos y ausencias deben incluir zona horaria explícita. La interpretación del horario semanal utiliza `America/Argentina/Buenos_Aires`.
+- Los turnos nuevos y reprogramados deben ser futuros.
+- El turno debe quedar dentro de un rango horario activo del profesional y no puede cruzar medianoche.
+- No se permite reservar sobre ausencias ni superponer turnos activos del mismo profesional.
+- Solo se reservan pacientes activos pertenecientes al médico autenticado.
+- La reprogramación actualiza el turno existente y agrega el cambio al historial.
+- Las transiciones de estado son explícitas; los estados atendido, cancelado y ausente son terminales.
+- Las ausencias no se registran si ya existen turnos pendientes o confirmados dentro del período; tampoco se permiten ausencias superpuestas.
+- Las operaciones críticas usan transacciones Serializable y devuelven conflicto recuperable cuando PostgreSQL detecta concurrencia.
+- La consulta de agenda limita el rango a 32 días y devuelve datos del paciente acotados a lo necesario para la agenda.
+- Se auditan altas y cambios de horarios, ausencias y turnos. El historial de turnos conserva fechas y estados anteriores/nuevos.
+
+### Límites y validaciones pendientes
+
+La validación en servicio reduce conflictos, pero no sustituye una restricción de base de datos. Antes de la primera migración se debe incorporar y probar una restricción PostgreSQL de exclusión para impedir solapamientos incluso ante escrituras concurrentes externas, excluyendo turnos cancelados. También deben revisarse índices y reglas de coherencia temporal mediante SQL de migración.
+
+La edición de horarios no cancela ni reprograma automáticamente turnos ya cargados. Antes de modificar horarios con agenda futura, el flujo de interfaz deberá advertir y resolver los turnos afectados.
+
+## 19. Estado actual y próximos pasos
 
 ### Implementado en el esquema Prisma y API inicial
 
