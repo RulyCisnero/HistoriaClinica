@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import type { Appointment, AppointmentStatus, Patient } from "../../types";
+import type { Appointment, AppointmentStatus, Identificador, Patient } from "../../types";
 import { today } from "../../data/mockData";
 import { fullName, formatDate, patientById } from "../../utils/formatters";
 import { PageTitle } from "../../components/shared/PageTitle";
@@ -24,9 +24,9 @@ export function AgendaPage({
   view: "Día" | "Semana" | "Mes";
   setView: (s: "Día" | "Semana" | "Mes") => void;
   onNew: () => void;
-  onPatient: (id: number) => void;
-  onStatus: (id: number, s: AppointmentStatus) => void;
-  onStart: (id: number, appointmentId?: number) => void;
+  onPatient: (id: Identificador) => void;
+  onStatus: (id: Identificador, s: AppointmentStatus) => void;
+  onStart: (id: Identificador, appointmentId?: Identificador) => void;
 }) {
   const shift = (n: number) => {
     const d = new Date(date + "T12:00:00");
