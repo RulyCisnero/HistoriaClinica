@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileUp, Paperclip } from "lucide-react";
 import type { ClinicalDocumentCategory, Consultation, Patient } from "../../types";
 import { Modal } from "../shared/Modal";
 import { FormField } from "../shared/FormField";
+import { listarConsultasPaciente } from "../../services/consultas";
 
 const categories: ClinicalDocumentCategory[] = ["Laboratorio", "Diagnóstico por imágenes", "Informe médico", "Análisis", "Otro"];
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
@@ -24,6 +25,8 @@ export function DocumentUploadModal({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [consultasPaciente, setConsultasPaciente] = useState<Consultation[]>([]);
+  const [cargandoConsultas, setCargandoConsultas] = useState(false);
 
   const selectFile = (selected?: File) => {
     setError("");
@@ -40,7 +43,21 @@ export function DocumentUploadModal({
     setFile(selected);
   };
 
-  const patientConsultations = consultations
+  useEffect(() => {
+    if (!patientId || !/^[0-9a-f-]{36}$/i.test(patientId)) {
+      setConsultasPaciente([]);
+      return;
+    }
+    let vigente = true;
+    setCargandoConsultas(true);
+    listarConsultasPaciente(patientId)
+      .then(registros => { if (vigente) setConsultasPaciente(registros); })
+      .catch(fallo => { if (vigente) setError(fallo instanceof Error ? fallo.message : "No se pudieron consultar las evoluciones del paciente."); })
+      .finally(() => { if (vigente) setCargandoConsultas(false); });
+    return () => { vigente = false; };
+  }, [patientId]);
+
+  const patientConsultations = (consultasPaciente.length ? consultasPaciente : consultations)
     .filter(item => String(item.patientId) === patientId && item.status === "Finalizada")
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -79,6 +96,7 @@ export function DocumentUploadModal({
             {patientConsultations.map(consultation => <option key={consultation.id} value={consultation.id}>{new Date(consultation.date + "T12:00:00").toLocaleDateString("es-AR")} · {consultation.reason || consultation.type}</option>)}
           </select>
         </FormField>
+        {cargandoConsultas && <p className="form-hint">Cargando consultas del paciente...</p>}
         <FormField label="Archivo *">
           <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={event => selectFile(event.target.files?.[0])} />
         </FormField>
