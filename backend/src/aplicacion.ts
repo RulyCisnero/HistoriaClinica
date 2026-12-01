@@ -7,6 +7,7 @@ import { rutaNoEncontrada } from "./middlewares/rutaNoEncontrada.js";
 import { saludRutas } from "./modulos/salud/salud.rutas.js";
 import { autenticacionRutas } from "./modulos/autenticacion/autenticacion.rutas.js";
 import { pacientesRutas } from "./modulos/pacientes/pacientes.rutas.js";
+import { agendaRutas } from "./modulos/agenda/agenda.rutas.js";
 
 export const aplicacion = express();
 
@@ -30,6 +31,7 @@ aplicacion.use(express.json({ limit: "1mb" }));
 aplicacion.use("/api/v1/salud", saludRutas);
 aplicacion.use("/api/v1/autenticacion", autenticacionRutas);
 aplicacion.use("/api/v1/pacientes", pacientesRutas);
+aplicacion.use("/api/v1/agenda", agendaRutas);
 
 aplicacion.use(rutaNoEncontrada);
 aplicacion.use(manejarErrores);
