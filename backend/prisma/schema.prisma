@@ -18,7 +18,6 @@ enum Especialidad {
   @@map("especialidad")
 }
 
-
 enum DiaSemana {
   LUNES
   MARTES
@@ -67,7 +66,6 @@ enum CategoriaAntecedente {
   @@map("categoria_antecedente")
 }
 
-
 enum TipoConsulta {
   PRIMERA_CONSULTA
   SEGUIMIENTO
@@ -106,16 +104,16 @@ enum AccionAuditoria {
 }
 
 model Medico {
-  id           String       @id @default(uuid()) @db.Uuid
-  nombre       String       @db.VarChar(100)
-  apellido     String       @db.VarChar(100)
-  especialidad Especialidad
-  matricula    String?      @db.VarChar(50)
-  activo       Boolean      @default(true)
-  creadoEn     DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime    @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id            String       @id @default(uuid()) @db.Uuid
+  nombre        String       @db.VarChar(100)
+  apellido      String       @db.VarChar(100)
+  especialidad  Especialidad
+  matricula     String?      @db.VarChar(50)
+  activo        Boolean      @default(true)
+  creadoEn      DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  usuario   Usuario?
+  usuario         Usuario?
   pacientes       Paciente[]
   horarios        HorarioMedico[]
   ausencias       AusenciaMedica[]
@@ -139,7 +137,7 @@ model Usuario {
   creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  medico   Medico   @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  medico          Medico                  @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   sesiones        Sesion[]
   historialTurnos HistorialTurno[]
   rectificaciones RectificacionConsulta[]
@@ -172,19 +170,19 @@ model Sesion {
 // ============================================================
 
 model Paciente {
-  id              String        @id @default(uuid()) @db.Uuid
-  medicoId        String        @map("medico_id") @db.Uuid
-  dni             String        @db.VarChar(20)
-  nombre          String        @db.VarChar(100)
-  apellido        String        @db.VarChar(100)
-  fechaNacimiento DateTime?     @map("fecha_nacimiento") @db.Date
-  telefono        String?       @db.VarChar(40)
-  email           String?       @db.VarChar(254)
+  id              String         @id @default(uuid()) @db.Uuid
+  medicoId        String         @map("medico_id") @db.Uuid
+  dni             String         @db.VarChar(20)
+  nombre          String         @db.VarChar(100)
+  apellido        String         @db.VarChar(100)
+  fechaNacimiento DateTime?      @map("fecha_nacimiento") @db.Date
+  telefono        String?        @db.VarChar(40)
+  email           String?        @db.VarChar(254)
   estado          EstadoPaciente @default(ACTIVO)
-  creadoEn        DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn   DateTime      @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  creadoEn        DateTime       @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime       @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  medico       Medico           @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  medico       Medico             @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   antecedentes Antecedente[]
   coberturas   CoberturaMedica[]
   turnos       Turno[]
@@ -201,16 +199,16 @@ model Paciente {
 }
 
 model Antecedente {
-  id              String               @id @default(uuid()) @db.Uuid
-  medicoId        String               @map("medico_id") @db.Uuid
-  pacienteId      String               @map("paciente_id") @db.Uuid
-  categoria       CategoriaAntecedente
-  descripcion     String               @db.Text
-  fechaInicio     DateTime?            @map("fecha_inicio") @db.Date
-  fechaFin        DateTime?            @map("fecha_fin") @db.Date
-  activo          Boolean              @default(true)
-  creadoEn        DateTime             @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn   DateTime             @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id            String               @id @default(uuid()) @db.Uuid
+  medicoId      String               @map("medico_id") @db.Uuid
+  pacienteId    String               @map("paciente_id") @db.Uuid
+  categoria     CategoriaAntecedente
+  descripcion   String               @db.Text
+  fechaInicio   DateTime?            @map("fecha_inicio") @db.Date
+  fechaFin      DateTime?            @map("fecha_fin") @db.Date
+  activo        Boolean              @default(true)
+  creadoEn      DateTime             @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime             @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   // La FK compuesta impide asociar un antecedente a un paciente
   // que pertenezca a otro médico.
@@ -222,17 +220,17 @@ model Antecedente {
 }
 
 model CoberturaMedica {
-  id              String    @id @default(uuid()) @db.Uuid
-  medicoId        String    @map("medico_id") @db.Uuid
-  pacienteId      String    @map("paciente_id") @db.Uuid
-  prestador       String    @db.VarChar(120)
-  plan            String?   @db.VarChar(120)
-  numeroAfiliado  String?   @map("numero_afiliado") @db.VarChar(80)
-  vigenteDesde    DateTime  @map("vigente_desde") @db.Date
-  vigenteHasta    DateTime? @map("vigente_hasta") @db.Date
-  activa          Boolean   @default(true)
-  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn   DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id             String    @id @default(uuid()) @db.Uuid
+  medicoId       String    @map("medico_id") @db.Uuid
+  pacienteId     String    @map("paciente_id") @db.Uuid
+  prestador      String    @db.VarChar(120)
+  plan           String?   @db.VarChar(120)
+  numeroAfiliado String?   @map("numero_afiliado") @db.VarChar(80)
+  vigenteDesde   DateTime  @map("vigente_desde") @db.Date
+  vigenteHasta   DateTime? @map("vigente_hasta") @db.Date
+  activa         Boolean   @default(true)
+  creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   // La FK compuesta impide asociar una cobertura a un paciente
   // que pertenezca a otro médico.
@@ -291,8 +289,8 @@ model Turno {
   creadoEn      DateTime    @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime    @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  medico    Medico   @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  paciente  Paciente @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  medico    Medico           @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paciente  Paciente         @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
   historial HistorialTurno[]
   consulta  Consulta?
 
@@ -303,19 +301,19 @@ model Turno {
 }
 
 model HistorialTurno {
-  id                  String                @id @default(uuid()) @db.Uuid
-  medicoId            String                @map("medico_id") @db.Uuid
-  turnoId             String                @map("turno_id") @db.Uuid
-  usuarioId           String                @map("usuario_id") @db.Uuid
+  id                  String               @id @default(uuid()) @db.Uuid
+  medicoId            String               @map("medico_id") @db.Uuid
+  turnoId             String               @map("turno_id") @db.Uuid
+  usuarioId           String               @map("usuario_id") @db.Uuid
   accion              AccionHistorialTurno
-  fechaInicioAnterior DateTime?             @map("fecha_inicio_anterior") @db.Timestamptz(3)
-  fechaFinAnterior    DateTime?             @map("fecha_fin_anterior") @db.Timestamptz(3)
-  fechaInicioNueva    DateTime?             @map("fecha_inicio_nueva") @db.Timestamptz(3)
-  fechaFinNueva       DateTime?             @map("fecha_fin_nueva") @db.Timestamptz(3)
-  estadoAnterior      EstadoTurno?          @map("estado_anterior")
-  estadoNuevo         EstadoTurno?          @map("estado_nuevo")
-  motivo              String?               @db.VarChar(500)
-  creadoEn            DateTime              @default(now()) @map("creado_en") @db.Timestamptz(3)
+  fechaInicioAnterior DateTime?            @map("fecha_inicio_anterior") @db.Timestamptz(3)
+  fechaFinAnterior    DateTime?            @map("fecha_fin_anterior") @db.Timestamptz(3)
+  fechaInicioNueva    DateTime?            @map("fecha_inicio_nueva") @db.Timestamptz(3)
+  fechaFinNueva       DateTime?            @map("fecha_fin_nueva") @db.Timestamptz(3)
+  estadoAnterior      EstadoTurno?         @map("estado_anterior")
+  estadoNuevo         EstadoTurno?         @map("estado_nuevo")
+  motivo              String?              @db.VarChar(500)
+  creadoEn            DateTime             @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   medico  Medico  @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   turno   Turno   @relation(fields: [turnoId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
@@ -331,31 +329,31 @@ model HistorialTurno {
 // ============================================================
 
 model Consulta {
-  id                    String         @id @default(uuid()) @db.Uuid
-  medicoId              String         @map("medico_id") @db.Uuid
-  pacienteId            String         @map("paciente_id") @db.Uuid
-  turnoId               String?        @map("turno_id") @db.Uuid
-  coberturaId           String?        @map("cobertura_id") @db.Uuid
-  fechaHora             DateTime       @default(now()) @map("fecha_hora") @db.Timestamptz(3)
-  tipo                  TipoConsulta
-  estado                EstadoConsulta @default(BORRADOR)
-  motivoConsulta        String?        @map("motivo_consulta") @db.Text
-  sintomasEvolucion     String?        @map("sintomas_evolucion") @db.Text
-  examenFisico          String?        @map("examen_fisico") @db.Text
-  estudiosRevisados     String?        @map("estudios_revisados") @db.Text
-  planTratamiento       String?        @map("plan_tratamiento") @db.Text
-  observaciones         String?        @db.Text
-  coberturaPrestador    String?        @map("cobertura_prestador") @db.VarChar(120)
-  coberturaPlan         String?        @map("cobertura_plan") @db.VarChar(120)
-  coberturaNumeroAfiliado String?      @map("cobertura_numero_afiliado") @db.VarChar(80)
-  finalizadaEn          DateTime?      @map("finalizada_en") @db.Timestamptz(3)
-  creadoEn              DateTime       @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn         DateTime       @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id                      String         @id @default(uuid()) @db.Uuid
+  medicoId                String         @map("medico_id") @db.Uuid
+  pacienteId              String         @map("paciente_id") @db.Uuid
+  turnoId                 String?        @map("turno_id") @db.Uuid
+  coberturaId             String?        @map("cobertura_id") @db.Uuid
+  fechaHora               DateTime       @default(now()) @map("fecha_hora") @db.Timestamptz(3)
+  tipo                    TipoConsulta
+  estado                  EstadoConsulta @default(BORRADOR)
+  motivoConsulta          String?        @map("motivo_consulta") @db.Text
+  sintomasEvolucion       String?        @map("sintomas_evolucion") @db.Text
+  examenFisico            String?        @map("examen_fisico") @db.Text
+  estudiosRevisados       String?        @map("estudios_revisados") @db.Text
+  planTratamiento         String?        @map("plan_tratamiento") @db.Text
+  observaciones           String?        @db.Text
+  coberturaPrestador      String?        @map("cobertura_prestador") @db.VarChar(120)
+  coberturaPlan           String?        @map("cobertura_plan") @db.VarChar(120)
+  coberturaNumeroAfiliado String?        @map("cobertura_numero_afiliado") @db.VarChar(80)
+  finalizadaEn            DateTime?      @map("finalizada_en") @db.Timestamptz(3)
+  creadoEn                DateTime       @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn           DateTime       @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  medico          Medico                 @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  paciente        Paciente               @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
-  turno           Turno?                 @relation(fields: [turnoId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
-  cobertura       CoberturaMedica?       @relation(fields: [coberturaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  medico          Medico                  @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paciente        Paciente                @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  turno           Turno?                  @relation(fields: [turnoId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  cobertura       CoberturaMedica?        @relation(fields: [coberturaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
   diagnosticos    DiagnosticoConsulta[]
   urologia        ConsultaUrologia?
   reumatologia    ConsultaReumatologia?
@@ -384,11 +382,11 @@ model DiagnosticoConsulta {
 }
 
 model ConsultaUrologia {
-  id          String   @id @default(uuid()) @db.Uuid
-  medicoId    String   @map("medico_id") @db.Uuid
-  consultaId  String   @map("consulta_id") @db.Uuid
-  datos       Json     @db.JsonB
-  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  id            String   @id @default(uuid()) @db.Uuid
+  medicoId      String   @map("medico_id") @db.Uuid
+  consultaId    String   @map("consulta_id") @db.Uuid
+  datos         Json     @db.JsonB
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   consulta Consulta @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
@@ -398,11 +396,11 @@ model ConsultaUrologia {
 }
 
 model ConsultaReumatologia {
-  id          String   @id @default(uuid()) @db.Uuid
-  medicoId    String   @map("medico_id") @db.Uuid
-  consultaId  String   @unique @map("consulta_id") @db.Uuid
-  datos       Json     @db.JsonB
-  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  id            String   @id @default(uuid()) @db.Uuid
+  medicoId      String   @map("medico_id") @db.Uuid
+  consultaId    String   @unique @map("consulta_id") @db.Uuid
+  datos         Json     @db.JsonB
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   consulta Consulta @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
@@ -412,13 +410,13 @@ model ConsultaReumatologia {
 }
 
 model RectificacionConsulta {
-  id          String   @id @default(uuid()) @db.Uuid
-  medicoId    String   @map("medico_id") @db.Uuid
-  consultaId  String   @map("consulta_id") @db.Uuid
-  usuarioId   String   @map("usuario_id") @db.Uuid
-  contenido   String   @db.Text
-  motivo      String   @db.Text
-  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  id         String   @id @default(uuid()) @db.Uuid
+  medicoId   String   @map("medico_id") @db.Uuid
+  consultaId String   @map("consulta_id") @db.Uuid
+  usuarioId  String   @map("usuario_id") @db.Uuid
+  contenido  String   @db.Text
+  motivo     String   @db.Text
+  creadoEn   DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   consulta Consulta @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
   usuario  Usuario  @relation(fields: [usuarioId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
@@ -432,23 +430,23 @@ model RectificacionConsulta {
 // ============================================================
 
 model DocumentoClinico {
-  id               String            @id @default(uuid()) @db.Uuid
-  medicoId         String            @map("medico_id") @db.Uuid
-  pacienteId       String            @map("paciente_id") @db.Uuid
-  consultaId       String?           @map("consulta_id") @db.Uuid
-  usuarioId        String            @map("usuario_id") @db.Uuid
-  nombreArchivo    String            @map("nombre_archivo") @db.VarChar(255)
-  categoria        CategoriaDocumento
-  tipoMime         String            @map("tipo_mime") @db.VarChar(120)
-  tamanioBytes     BigInt            @map("tamanio_bytes")
-  claveAlmacenamiento String         @unique @map("clave_almacenamiento") @db.VarChar(500)
-  descripcion     String?            @db.Text
-  creadoEn        DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  id                  String             @id @default(uuid()) @db.Uuid
+  medicoId            String             @map("medico_id") @db.Uuid
+  pacienteId          String             @map("paciente_id") @db.Uuid
+  consultaId          String?            @map("consulta_id") @db.Uuid
+  usuarioId           String             @map("usuario_id") @db.Uuid
+  nombreArchivo       String             @map("nombre_archivo") @db.VarChar(255)
+  categoria           CategoriaDocumento
+  tipoMime            String             @map("tipo_mime") @db.VarChar(120)
+  tamanioBytes        BigInt             @map("tamanio_bytes")
+  claveAlmacenamiento String             @unique @map("clave_almacenamiento") @db.VarChar(500)
+  descripcion         String?            @db.Text
+  creadoEn            DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
 
-  medico   Medico   @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  paciente Paciente @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  medico   Medico    @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paciente Paciente  @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
   consulta Consulta? @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
-  usuario  Usuario  @relation(fields: [usuarioId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  usuario  Usuario   @relation(fields: [usuarioId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([medicoId, pacienteId, creadoEn])
   @@index([medicoId, consultaId])
@@ -456,16 +454,16 @@ model DocumentoClinico {
 }
 
 model Auditoria {
-  id              String         @id @default(uuid()) @db.Uuid
-  medicoId        String?        @map("medico_id") @db.Uuid
-  usuarioId       String?        @map("usuario_id") @db.Uuid
-  entidad         String         @db.VarChar(100)
-  registroId      String?        @map("registro_id") @db.Uuid
+  id              String          @id @default(uuid()) @db.Uuid
+  medicoId        String?         @map("medico_id") @db.Uuid
+  usuarioId       String?         @map("usuario_id") @db.Uuid
+  entidad         String          @db.VarChar(100)
+  registroId      String?         @map("registro_id") @db.Uuid
   accion          AccionAuditoria
-  datosAnteriores Json?          @map("datos_anteriores") @db.JsonB
-  datosNuevos     Json?          @map("datos_nuevos") @db.JsonB
-  direccionIp     String?        @map("direccion_ip") @db.VarChar(45)
-  creadoEn        DateTime       @default(now()) @map("creado_en") @db.Timestamptz(3)
+  datosAnteriores Json?           @map("datos_anteriores") @db.JsonB
+  datosNuevos     Json?           @map("datos_nuevos") @db.JsonB
+  direccionIp     String?         @map("direccion_ip") @db.VarChar(45)
+  creadoEn        DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   medico  Medico?  @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -475,4 +473,3 @@ model Auditoria {
   @@index([entidad, registroId])
   @@map("auditoria")
 }
-
