@@ -1,11 +1,12 @@
 import { AccionAuditoria } from "@prisma/client";
+import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { entorno } from "../../configuracion/entorno.js";
 import { baseDeDatos } from "../../configuracion/baseDeDatos.js";
 import { registrarEventoAuditoria } from "../../compartido/auditoria/registrarEvento.js";
 import { ErrorAplicacion } from "../../compartido/errores/errorAplicacion.js";
-import { verificarClave } from "../../compartido/seguridad/clave.js";
+import { crearHashClave, verificarClave } from "../../compartido/seguridad/clave.js";
 import {
   limpiarIntentosAcceso,
   registrarFalloAcceso,
@@ -21,6 +22,9 @@ import { requerirAutenticacion } from "../../middlewares/requerirAutenticacion.j
 import { verificarOrigen } from "../../middlewares/verificarOrigen.js";
 
 export const autenticacionRutas = Router();
+
+// Mantiene un costo criptográfico similar cuando el correo no existe.
+const HASH_CLAVE_FICTICIA = await crearHashClave(randomBytes(32).toString("hex"));
 
 const esquemaInicioSesion = z.object({
   email: z.string().trim().email().transform((valor) => valor.toLowerCase()),
@@ -82,13 +86,12 @@ autenticacionRutas.post("/iniciar-sesion", verificarOrigen, async (solicitud, re
     include: { medico: true },
   });
 
-  const credencialesValidas =
-    usuario &&
-    usuario.activo &&
-    usuario.medico.activo &&
-    (await verificarClave(clave, usuario.claveHash));
+  const claveValida = await verificarClave(
+    clave,
+    usuario?.claveHash ?? HASH_CLAVE_FICTICIA,
+  );
 
-  if (!credencialesValidas) {
+  if (!usuario || !usuario.activo || !usuario.medico.activo || !claveValida) {
     await registrarFalloAcceso(email, direccionIp);
     await registrarEventoAuditoria({
       accion: AccionAuditoria.INTENTO_FALLIDO,
