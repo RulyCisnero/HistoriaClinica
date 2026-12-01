@@ -302,7 +302,10 @@ export async function finalizarConsulta(medicoId: string, usuarioId: string, con
         datosNuevos: { estado: EstadoConsulta.FINALIZADA },
       },
     });
-    return finalizada;
+    return transaccion.consulta.findFirstOrThrow({
+      where: { id: consultaId, medicoId },
+      include: { diagnosticos: true, urologia: true, reumatologia: true, rectificaciones: true },
+    });
   });
 }
 
