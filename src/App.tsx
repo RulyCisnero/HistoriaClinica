@@ -97,16 +97,21 @@ export default function App() {
   useEffect(() => {
     if (!isAuthenticated || !usuario) return;
     const controlador = new AbortController();
-    setCargandoPacientes(true);
-    setErrorPacientes("");
-    listarPacientes(search, controlador.signal)
-      .then(({ pacientes }) => setPatientsBySpecialty(current => ({ ...current, [specialty]: pacientes })))
-      .catch((error: unknown) => {
-        if (controlador.signal.aborted) return;
-        setErrorPacientes(error instanceof Error ? error.message : "No se pudieron cargar los pacientes.");
-      })
-      .finally(() => { if (!controlador.signal.aborted) setCargandoPacientes(false); });
-    return () => controlador.abort();
+    const temporizador = window.setTimeout(() => {
+      setCargandoPacientes(true);
+      setErrorPacientes("");
+      listarPacientes(search, controlador.signal)
+        .then(({ pacientes }) => setPatientsBySpecialty(current => ({ ...current, [specialty]: pacientes })))
+        .catch((error: unknown) => {
+          if (controlador.signal.aborted) return;
+          setErrorPacientes(error instanceof Error ? error.message : "No se pudieron cargar los pacientes.");
+        })
+        .finally(() => { if (!controlador.signal.aborted) setCargandoPacientes(false); });
+    }, 250);
+    return () => {
+      window.clearTimeout(temporizador);
+      controlador.abort();
+    };
   }, [isAuthenticated, usuario?.id, specialty, search]);
 
   useEffect(() => {
