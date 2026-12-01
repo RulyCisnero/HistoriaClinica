@@ -1,0 +1,54 @@
+name: Validación continua
+
+on:
+  push:
+    branches:
+      - main
+      - feature/demo-frontend
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  frontend:
+    name: Frontend · TypeScript y Vite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias
+        run: npm install
+      - name: Compilar frontend
+        run: npm run build
+
+  backend:
+    name: Backend · Prisma, TypeScript y pruebas
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://usuario:contrasena@localhost:5432/historia_clinica_ci
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias
+        run: npm install
+      - name: Validar esquema Prisma
+        run: npm run prisma:validar
+      - name: Generar Prisma Client
+        run: npm run prisma:generar
+      - name: Verificar tipos
+        run: npm run typecheck
+      - name: Compilar backend
+        run: npm run build
+      - name: Ejecutar pruebas
+        run: npm test
