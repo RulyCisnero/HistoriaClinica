@@ -35,6 +35,7 @@ No compartir ni subir el archivo `.env`.
 ```bash
 npm run dev
 npm run typecheck
+npm run typecheck:inicializacion
 npm run build
 npm run prisma:validar
 npm run prisma:generar
@@ -53,7 +54,7 @@ Se incorporó una primera implementación de sesiones mediante cookie HttpOnly:
 
 Las contraseñas se verifican con hashes scrypt y las sesiones se almacenan mediante el hash SHA-256 del token. No existe registro público de usuarios.
 
-La autenticación registra inicios, cierres e intentos fallidos. Los intentos se limitan mediante registros persistentes con bloqueo temporal por cuenta e IP. El comando `npm run usuarios:iniciales` permite crear las dos cuentas iniciales después de aplicar la migración correspondiente; requiere variables de entorno temporales y no modifica cuentas existentes. Todavía requiere pruebas de integración, controles operativos adicionales y revisión de configuración de producción. No utilizar con datos reales.
+La autenticación registra inicios, cierres e intentos fallidos. Los intentos se limitan mediante registros persistentes con bloqueo temporal por cuenta e IP. El comando `npm run usuarios:iniciales` permite crear las dos cuentas iniciales después de aplicar la migración correspondiente; requiere variables de entorno temporales y no modifica cuentas existentes. `npm run typecheck:inicializacion` comprueba los tipos del script de aprovisionamiento. Todavía requiere pruebas de integración, controles operativos adicionales y revisión de configuración de producción. No utilizar con datos reales.
 
 ## Comprobación inicial
 
