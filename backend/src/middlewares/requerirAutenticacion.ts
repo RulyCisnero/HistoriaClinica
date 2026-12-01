@@ -1,7 +1,7 @@
-import { EstadoConsulta } from "@prisma/client";
 import type { RequestHandler } from "express";
 import { baseDeDatos } from "../configuracion/baseDeDatos.js";
 import { ErrorAplicacion } from "../compartido/errores/errorAplicacion.js";
+import { entorno } from "../configuracion/entorno.js";
 import {
   NOMBRE_COOKIE_SESION,
   leerCookie,
@@ -54,8 +54,8 @@ export const requerirAutenticacion: RequestHandler = async (
 
       respuesta.clearCookie(NOMBRE_COOKIE_SESION, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+        secure: entorno.NODE_ENV === "production",
+        sameSite: entorno.NODE_ENV === "production" ? "none" : "lax",
         path: "/api/v1",
       });
 
