@@ -1,7 +1,6 @@
 import { CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronRight, Eye, HeartPulse, LockKeyhole, Menu, Plus, Save, ShieldCheck, X, AlertCircle, Bell } from "lucide-react";
 import type { Appointment, AppointmentStatus, ClinicalDocument, ClinicalDocumentCategory, Consultation, Identificador, Patient, Section, Specialty } from "./types";
 import { fechaActualArgentina, fechaHoraArgentina } from "./utils/fechas";
-const today = fechaActualArgentina();
 import { fullName, formatDate, patientById } from "./utils/formatters";
 import { navItems } from "./data/navigation";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
@@ -21,6 +20,8 @@ import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, ac
 import { listarDocumentos, subirDocumento } from "./services/documentos";
 import { listarConsultasPaciente, crearConsulta as crearConsultaApi, obtenerConsulta as obtenerConsultaApi, guardarConsulta as guardarConsultaApi, finalizarConsulta as finalizarConsultaApi, rectificarConsulta as rectificarConsultaApi } from "./services/consultas";
 import { consultarAgenda, crearTurno as crearTurnoApi, cambiarEstadoTurno as cambiarEstadoTurnoApi } from "./services/agenda";
+
+const today = fechaActualArgentina();
 
 export default function App() {
   const [specialty, setSpecialty] = useState<Specialty>("Urología");
