@@ -25,6 +25,7 @@ export const esquemaCrearConsulta = z.object({
 }).strict();
 
 export const esquemaActualizarConsulta = z.object({
+  coberturaId: z.string().uuid().nullable().optional(),
   tipo: z.nativeEnum(TipoConsulta).optional(),
   motivoConsulta: esquemaTextoOpcional,
   sintomasEvolucion: esquemaTextoOpcional,
