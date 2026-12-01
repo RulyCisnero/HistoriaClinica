@@ -82,10 +82,11 @@ export async function obtenerConsulta(consultaId: string) {
   return mapearConsulta(respuesta.consulta);
 }
 
-export async function crearConsulta(pacienteId: string, coberturaId?: string) {
+export async function crearConsulta(pacienteId: string, coberturaId?: string, turnoId?: string) {
   const respuesta = await solicitarApi<{ consulta: ConsultaApi }>("/consultas", enviarJson("POST", {
     pacienteId,
     ...(coberturaId ? { coberturaId } : {}),
+    ...(turnoId ? { turnoId } : {}),
     diagnosticos: [],
   }));
   return mapearConsulta(respuesta.consulta);
