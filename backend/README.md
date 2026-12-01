@@ -37,6 +37,7 @@ npm run dev
 npm run typecheck
 npm run typecheck:inicializacion
 npm run test:pacientes
+npm run test:agenda
 npm run build
 npm run prisma:validar
 npm run prisma:generar
@@ -77,6 +78,7 @@ backend/
 │   ├── compartido/
 │   ├── middlewares/
 │   ├── modulos/
+│   │   ├── agenda/
 │   │   ├── autenticacion/
 │   │   ├── pacientes/
 │   │   └── salud/
@@ -106,6 +108,6 @@ El comando `npm run usuarios:iniciales` se reserva para después de aplicar y re
 
 ## Estado de esta entrega
 
-Esta entrega incluye configuración del servidor, autenticación y sesiones, controles iniciales de acceso y una primera API de pacientes con antecedentes y coberturas. El esquema completo está modelado, pero todavía no se crearon las migraciones de base de datos ni se completaron agenda, consultas y documentos a nivel de API.
+Esta entrega incluye configuración del servidor, autenticación y sesiones, controles iniciales de acceso y una primera API de pacientes con antecedentes y coberturas, y una API inicial de agenda, horarios, ausencias y turnos. El esquema completo está modelado, pero todavía no se crearon las migraciones de base de datos ni se completaron agenda, consultas y documentos a nivel de API.
 
 **No utilizar con información real de pacientes.** Antes de producción se deberán completar y auditar autenticación, autorización, aislamiento entre profesionales, almacenamiento privado, auditoría, copias de seguridad y controles legales aplicables.
