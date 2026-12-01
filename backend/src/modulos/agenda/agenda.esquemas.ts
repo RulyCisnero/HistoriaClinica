@@ -12,8 +12,11 @@ export const esquemaCrearHorario = z.object({
   diaSemana: z.nativeEnum(DiaSemana),
   horaInicio: esquemaHora,
   horaFin: esquemaHora,
-}).strict().refine((datos) => datos.horaInicio < datos.horaFin, {
-  message: "La hora de finalización debe ser posterior al inicio.",
+}).strict().refine((datos) => {
+  const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+  return minutos(datos.horaFin) - minutos(datos.horaInicio) >= 30;
+}, {
+  message: "La franja debe permitir al menos un turno completo de 30 minutos.",
   path: ["horaFin"],
 });
 
