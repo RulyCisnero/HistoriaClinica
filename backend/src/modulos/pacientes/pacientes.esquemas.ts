@@ -55,29 +55,35 @@ export const esquemaListarPacientes = z.object({
   limite: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const esquemaCrearAntecedente = z.object({
+const esquemaAntecedenteBase = {
   categoria: z.nativeEnum(CategoriaAntecedente),
   descripcion: z.string().trim().min(2).max(5000),
   fechaInicio: esquemaFecha.nullable().optional(),
   fechaFin: esquemaFecha.nullable().optional(),
-}).strict().refine((datos) => {
+};
+
+const esquemaRangoFechasAntecedente = (datos: { fechaInicio?: string | null; fechaFin?: string | null }) => {
   if (!datos.fechaInicio || !datos.fechaFin) return true;
   return datos.fechaFin >= datos.fechaInicio;
-}, {
-  message: "La fecha de finalización no puede ser anterior a la fecha de inicio.",
-  path: ["fechaFin"],
-});
+};
 
-export const esquemaActualizarAntecedente = esquemaCrearAntecedente.partial()
-  .extend({ activo: z.boolean().optional() })
+export const esquemaCrearAntecedente = z.object(esquemaAntecedenteBase)
+  .strict()
+  .refine(esquemaRangoFechasAntecedente, {
+    message: "La fecha de finalización no puede ser anterior a la fecha de inicio.",
+    path: ["fechaFin"],
+  });
+
+export const esquemaActualizarAntecedente = z.object({
+  ...esquemaAntecedenteBase,
+  activo: z.boolean().optional(),
+})
+  .partial()
   .strict()
   .refine((datos) => Object.keys(datos).length > 0, {
     message: "Ingresá al menos un campo para actualizar.",
   })
-  .refine((datos) => {
-    if (!datos.fechaInicio || !datos.fechaFin) return true;
-    return datos.fechaFin >= datos.fechaInicio;
-  }, {
+  .refine(esquemaRangoFechasAntecedente, {
     message: "La fecha de finalización no puede ser anterior a la fecha de inicio.",
     path: ["fechaFin"],
   });
