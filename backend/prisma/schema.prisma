@@ -334,7 +334,7 @@ model Consulta {
   id                    String         @id @default(uuid()) @db.Uuid
   medicoId              String         @map("medico_id") @db.Uuid
   pacienteId            String         @map("paciente_id") @db.Uuid
-  turnoId               String?        @unique @map("turno_id") @db.Uuid
+  turnoId               String?        @map("turno_id") @db.Uuid
   coberturaId           String?        @map("cobertura_id") @db.Uuid
   fechaHora             DateTime       @default(now()) @map("fecha_hora") @db.Timestamptz(3)
   tipo                  TipoConsulta
@@ -363,6 +363,7 @@ model Consulta {
   documentos      DocumentoClinico[]
 
   @@unique([id, medicoId])
+  @@unique([turnoId, medicoId])
   @@index([medicoId, pacienteId, fechaHora])
   @@index([medicoId, estado, fechaHora])
   @@map("consultas")
@@ -385,14 +386,14 @@ model DiagnosticoConsulta {
 model ConsultaUrologia {
   id          String   @id @default(uuid()) @db.Uuid
   medicoId    String   @map("medico_id") @db.Uuid
-  consultaId  String   @unique @map("consulta_id") @db.Uuid
+  consultaId  String   @map("consulta_id") @db.Uuid
   datos       Json     @db.JsonB
   creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   consulta Consulta @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
 
-  @@index([medicoId, consultaId])
+  @@unique([consultaId, medicoId])
   @@map("consultas_urologia")
 }
 
@@ -406,7 +407,7 @@ model ConsultaReumatologia {
 
   consulta Consulta @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
 
-  @@index([medicoId, consultaId])
+  @@unique([consultaId, medicoId])
   @@map("consultas_reumatologia")
 }
 
