@@ -248,7 +248,7 @@ export default function App() {
       setActiveConsultation(consulta);
       setShowConsultation(true);
       setPreview(false);
-      if (appointmentId) setAppointments(items => items.map(a => a.id === appointmentId ? { ...a, status: "Atendido" } : a));
+
     } catch (error) {
       notify(error instanceof Error ? error.message : "No se pudo iniciar la consulta.");
     }
@@ -295,21 +295,28 @@ export default function App() {
         fechaNacimiento: datos.birth, telefono: datos.phone.trim() || undefined,
         email: datos.email.trim() || undefined,
       });
-      let paciente = creado;
-      if (insuranceProvider.trim() && memberNumber.trim()) {
-        paciente = await crearCoberturaApi(creado.id as string, {
-          prestador: insuranceProvider.trim(), plan: insurancePlan.trim() || undefined,
-          numeroAfiliado: memberNumber.trim(), vigenteDesde: today,
-        });
-      } else {
-        paciente = await obtenerPaciente(creado.id as string);
-      }
-      setPatientsBySpecialty(current => ({ ...current, [specialty]: [paciente, ...current[specialty].filter(item => item.id !== paciente.id)] }));
+      setPatientsBySpecialty(current => ({ ...current, [specialty]: [creado, ...current[specialty]] }));
       setShowPatientForm(false);
       setPatientDraft({ dni: "", firstName: "", lastName: "", birth: "", phone: "", email: "", insuranceProvider: "", insurancePlan: "", memberNumber: "" });
-      setSelectedPatient(paciente.id);
+      setSelectedPatient(creado.id);
       setPatientTab("Resumen");
-      notify("Paciente guardado correctamente.");
+
+      if (insuranceProvider.trim() && memberNumber.trim()) {
+        try {
+          const pacienteConCobertura = await crearCoberturaApi(String(creado.id), {
+            prestador: insuranceProvider.trim(),
+            plan: insurancePlan.trim() || undefined,
+            numeroAfiliado: memberNumber.trim(),
+            vigenteDesde: today,
+          });
+          setPatientsBySpecialty(current => ({ ...current, [specialty]: current[specialty].map(item => item.id === pacienteConCobertura.id ? pacienteConCobertura : item) }));
+          notify("Paciente y cobertura registrados correctamente.");
+        } catch (error) {
+          notify(`El paciente se creó, pero la cobertura no pudo registrarse: ${error instanceof Error ? error.message : "error desconocido"}`);
+        }
+      } else {
+        notify("Paciente registrado correctamente.");
+      }
     } catch (error) {
       notify(error instanceof Error ? error.message : "No se pudo guardar el paciente.");
     }
