@@ -26,8 +26,9 @@ function validar<T>(resultado: { success: true; data: T } | { success: false }):
   return resultado.data;
 }
 
-function obtenerId(valor: string): string {
-  return validar(esquemaId.safeParse(valor));
+function obtenerId(valor: string | string[] | undefined): string {
+  const identificador = Array.isArray(valor) ? valor[0] ?? "" : valor ?? "";
+  return validar(esquemaId.safeParse(identificador));
 }
 
 export async function listar(solicitud: Request, respuesta: Response) {
