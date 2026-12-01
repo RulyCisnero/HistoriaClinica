@@ -16,7 +16,8 @@
     "prisma:generar": "prisma generate",
     "prisma:validar": "prisma validate",
     "prisma:migrar": "prisma migrate dev",
-    "usuarios:iniciales": "tsx scripts/crear-usuarios-iniciales.ts"
+    "usuarios:iniciales": "tsx scripts/crear-usuarios-iniciales.ts",
+    "typecheck:inicializacion": "tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
