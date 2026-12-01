@@ -232,9 +232,10 @@ export default function App() {
   const openConsultation = async (patientId: Identificador, appointmentId?: Identificador) => {
     const patient = patients.find(p => p.id === patientId);
     if (!patient) { notify("No se encontró el paciente seleccionado."); return; }
-    const existing = consultations.find(c => c.patientId === patientId && c.status === "Borrador");
     try {
-      const consulta = existing ?? await crearConsultaApi(
+      const historial = await listarConsultasPaciente(String(patient.id));
+      const existente = historial.find(consulta => consulta.status === "Borrador");
+      const consulta = existente ?? await crearConsultaApi(
         String(patient.id),
         patient.insuranceCoverages?.find(c => c.status === "Activa")?.id
           ? String(patient.insuranceCoverages.find(c => c.status === "Activa")!.id)
@@ -243,7 +244,7 @@ export default function App() {
       );
       setConsultationsBySpecialty(current => ({
         ...current,
-        [specialty]: [consulta, ...current[specialty].filter(item => item.id !== consulta.id)],
+        [specialty]: [...historial.filter(item => item.id !== consulta.id), consulta, ...current[specialty].filter(item => item.patientId !== patient.id)],
       }));
       setActiveConsultation(consulta);
       setShowConsultation(true);
@@ -493,7 +494,7 @@ export default function App() {
                   section === "Documentos" ? <DocumentsPage patients={patients} documents={documents} consultations={consultations} search={documentSearch} setSearch={setDocumentSearch} onUpload={() => openDocumentUpload()} /> :
                     <SettingsPage doctor={doctor} specialty={specialty} />}
       </div>
-      <footer className="footer"><span>Clínica · Demo interactiva</span><span><LockKeyhole size={12} /> Datos ficticios · No utilizar para atención real</span></footer>
+      <footer className="footer"><span>Sistema Médico · Historia Clínica</span><span><LockKeyhole size={12} /> Acceso profesional · Datos protegidos</span></footer>
     </main>
 
     {showConsultationPatientPicker && <Modal title="Nueva consulta" subtitle="Buscá y seleccioná al paciente para comenzar su evolución." onClose={() => setShowConsultationPatientPicker(false)}>
