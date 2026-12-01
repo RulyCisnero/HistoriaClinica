@@ -12,7 +12,8 @@ import {
   CalendarPlus,
 } from "lucide-react";
 import type { Appointment, AppointmentStatus, Identificador, Patient, Section } from "../../types";
-import { patientById } from "../../utils/formatters";
+import { patientById, formatDate } from "../../utils/formatters";
+import { fechaActualArgentina } from "../../utils/fechas";
 import { StatCard } from "../../components/shared/StatCard";
 import { AppointmentRow } from "../../components/shared/AppointmentRow";
 import { EmptyState } from "../../components/shared/EmptyState";
@@ -47,7 +48,7 @@ export function DashboardPage({
     <>
       <div className="welcome-row">
         <div>
-          <div className="eyebrow">MARTES, 24 DE NOVIEMBRE DE 2026</div>
+          <div className="eyebrow">{formatDate(fechaActualArgentina())}</div>
           <h1>
             Buen día, {doctor.name.split(" ")[1]} <span className="wave">✦</span>
           </h1>
