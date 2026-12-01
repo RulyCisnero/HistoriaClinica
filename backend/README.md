@@ -35,6 +35,10 @@ No compartir ni subir el archivo `.env`.
 ```bash
 npm run dev
 npm run typecheck
+npm run typecheck:inicializacion
+npm run test:pacientes
+npm run test:agenda
+npm run test
 npm run build
 npm run prisma:validar
 npm run prisma:generar
@@ -52,7 +56,17 @@ Se incorporó una primera implementación de sesiones mediante cookie HttpOnly:
 
 Las contraseñas se verifican con hashes scrypt y las sesiones se almacenan mediante el hash SHA-256 del token. No existe registro público de usuarios.
 
-Esta implementación todavía requiere pruebas de integración, limitación persistente de intentos, provisión segura de las dos cuentas iniciales, auditoría completa y revisión de configuración de producción. No utilizar con datos reales.
+La autenticación registra inicios, cierres e intentos fallidos. Los intentos se limitan mediante registros persistentes con bloqueo temporal por cuenta e IP. El comando `npm run usuarios:iniciales` permite crear las dos cuentas iniciales después de aplicar la migración correspondiente; requiere variables de entorno temporales y no modifica cuentas existentes. `npm run typecheck:inicializacion` comprueba los tipos del script de aprovisionamiento. Todavía requiere pruebas de integración, controles operativos adicionales y revisión de configuración de producción. No utilizar con datos reales.
+
+## APIs disponibles
+
+### Pacientes
+
+Las rutas están documentadas en `DOCUMENTACION.md`. Requieren autenticación y aplican aislamiento por médico. Incluyen búsqueda paginada, alta y edición de pacientes, antecedentes y coberturas históricas.
+
+### Agenda
+
+La API de agenda permite configurar horarios, registrar ausencias, consultar turnos, crear y reprogramar turnos, cambiar estados y consultar el historial de modificaciones. La duración de cada turno se fija en el servidor en 30 minutos.
 
 ## Comprobación inicial
 
@@ -66,12 +80,21 @@ Comprueba que la API esté activa y ejecuta una consulta simple contra PostgreSQ
 backend/
 ├── prisma/
 │   └── schema.prisma
+├── scripts/
+│   └── crear-usuarios-iniciales.ts
+├── tests/
+│   ├── agenda.esquemas.test.ts
+│   └── pacientes.esquemas.test.ts
 ├── src/
 │   ├── configuracion/
+│   ├── compartido/
 │   ├── middlewares/
 │   ├── modulos/
+│   │   ├── agenda/
+│   │   ├── autenticacion/
+│   │   ├── pacientes/
 │   │   └── salud/
-│   ├── compartido/
+│   ├── tipos/
 │   ├── aplicacion.ts
 │   └── servidor.ts
 ├── .env.example
@@ -84,6 +107,8 @@ backend/
 
 Consultar **[DOCUMENTACION.md](./DOCUMENTACION.md)** para conocer la arquitectura, las convenciones, el flujo de trabajo y una guía explicada de los comandos de Prisma.
 
+El comando `npm run usuarios:iniciales` se reserva para después de aplicar y revisar la primera migración. No ejecutarlo todavía.
+
 ## Convenciones
 
 - Nombres propios del proyecto en español, sin tildes en identificadores.
@@ -95,6 +120,6 @@ Consultar **[DOCUMENTACION.md](./DOCUMENTACION.md)** para conocer la arquitectur
 
 ## Estado de esta entrega
 
-Esta base incluye configuración del servidor, validación del entorno, cliente Prisma, comprobación de conectividad y una primera implementación del módulo de autenticación. Los módulos clínicos y las migraciones de dominio se incorporarán en etapas posteriores.
+Esta entrega incluye configuración del servidor, autenticación y sesiones, controles iniciales de acceso y una primera API de pacientes con antecedentes y coberturas, y una API inicial de agenda, horarios, ausencias y turnos. El esquema completo está modelado, pero todavía no se crearon las migraciones de base de datos ni se completaron consultas y documentos a nivel de API.
 
 **No utilizar con información real de pacientes.** Antes de producción se deberán completar y auditar autenticación, autorización, aislamiento entre profesionales, almacenamiento privado, auditoría, copias de seguridad y controles legales aplicables.

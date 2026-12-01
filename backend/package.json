@@ -11,11 +11,16 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/servidor.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "formato": "prettier --write \"src/**/*.ts\" \"prisma/**/*.prisma\"",
-    "formato:verificar": "prettier --check \"src/**/*.ts\" \"prisma/**/*.prisma\"",
+    "formato": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\" \"prisma/**/*.prisma\"",
+    "formato:verificar": "prettier --check \"src/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\" \"prisma/**/*.prisma\"",
     "prisma:generar": "prisma generate",
     "prisma:validar": "prisma validate",
-    "prisma:migrar": "prisma migrate dev"
+    "prisma:migrar": "prisma migrate dev",
+    "usuarios:iniciales": "tsx scripts/crear-usuarios-iniciales.ts",
+    "typecheck:inicializacion": "tsc --noEmit -p tsconfig.scripts.json",
+    "test:pacientes": "tsx --test tests/pacientes.esquemas.test.ts",
+    "test:agenda": "tsx --test tests/agenda.esquemas.test.ts",
+    "test": "tsx --test tests/pacientes.esquemas.test.ts tests/agenda.esquemas.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",

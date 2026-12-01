@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-scripts",
+    "noEmit": true
+  },
+  "include": [
+    "scripts/**/*.ts",
+    "src/compartido/seguridad/clave.ts"
+  ],
+  "exclude": ["node_modules", "dist", "dist-scripts"]
+}

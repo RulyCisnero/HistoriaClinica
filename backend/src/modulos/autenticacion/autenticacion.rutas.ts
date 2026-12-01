@@ -1,9 +1,17 @@
+import { AccionAuditoria } from "@prisma/client";
+import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { entorno } from "../../configuracion/entorno.js";
 import { baseDeDatos } from "../../configuracion/baseDeDatos.js";
+import { registrarEventoAuditoria } from "../../compartido/auditoria/registrarEvento.js";
 import { ErrorAplicacion } from "../../compartido/errores/errorAplicacion.js";
-import { verificarClave } from "../../compartido/seguridad/clave.js";
+import { crearHashClave, verificarClave } from "../../compartido/seguridad/clave.js";
+import {
+  limpiarIntentosAcceso,
+  registrarFalloAcceso,
+  verificarBloqueoAcceso,
+} from "../../compartido/seguridad/intentosAcceso.js";
 import {
   crearTokenSesion,
   DURACION_SESION_DIAS,
@@ -14,6 +22,9 @@ import { requerirAutenticacion } from "../../middlewares/requerirAutenticacion.j
 import { verificarOrigen } from "../../middlewares/verificarOrigen.js";
 
 export const autenticacionRutas = Router();
+
+// Mantiene un costo criptográfico similar cuando el correo no existe.
+const HASH_CLAVE_FICTICIA = await crearHashClave(randomBytes(32).toString("hex"));
 
 const esquemaInicioSesion = z.object({
   email: z.string().trim().email().transform((valor) => valor.toLowerCase()),
@@ -59,17 +70,38 @@ autenticacionRutas.post("/iniciar-sesion", verificarOrigen, async (solicitud, re
     );
   }
 
+  const { email, clave } = resultado.data;
+  const direccionIp = solicitud.ip || "ip-no-disponible";
+
+  if (await verificarBloqueoAcceso(email, direccionIp)) {
+    throw new ErrorAplicacion(
+      "No se pudo iniciar sesión. Esperá unos minutos e intentá nuevamente.",
+      429,
+      "ACCESO_TEMPORALMENTE_BLOQUEADO",
+    );
+  }
+
   const usuario = await baseDeDatos.usuario.findUnique({
-    where: { email: resultado.data.email },
+    where: { email },
     include: { medico: true },
   });
 
-  if (
-    !usuario ||
-    !usuario.activo ||
-    !usuario.medico.activo ||
-    !(await verificarClave(resultado.data.clave, usuario.claveHash))
-  ) {
+  const claveValida = await verificarClave(
+    clave,
+    usuario?.claveHash ?? HASH_CLAVE_FICTICIA,
+  );
+
+  if (!usuario || !usuario.activo || !usuario.medico.activo || !claveValida) {
+    await registrarFalloAcceso(email, direccionIp);
+    await registrarEventoAuditoria({
+      accion: AccionAuditoria.INTENTO_FALLIDO,
+      direccionIp,
+      ...(usuario
+        ? { medicoId: usuario.medicoId, usuarioId: usuario.id }
+        : {}),
+      datos: { motivo: "credenciales_invalidas" },
+    });
+
     throw new ErrorAplicacion(
       "El correo electrónico o la contraseña son incorrectos.",
       401,
@@ -77,23 +109,41 @@ autenticacionRutas.post("/iniciar-sesion", verificarOrigen, async (solicitud, re
     );
   }
 
+  await limpiarIntentosAcceso(email, direccionIp);
+
   const token = crearTokenSesion();
   const expiraEn = new Date(
     Date.now() + DURACION_SESION_DIAS * 24 * 60 * 60 * 1000,
   );
+  const ahora = new Date();
 
-  const sesion = await baseDeDatos.sesion.create({
-    data: {
-      usuarioId: usuario.id,
-      tokenHash: obtenerHashToken(token),
-      expiraEn,
-      ultimoUsoEn: new Date(),
-    },
-  });
+  const sesion = await baseDeDatos.$transaction(async (transaccion) => {
+    const nuevaSesion = await transaccion.sesion.create({
+      data: {
+        usuarioId: usuario.id,
+        tokenHash: obtenerHashToken(token),
+        expiraEn,
+        ultimoUsoEn: ahora,
+      },
+    });
 
-  await baseDeDatos.usuario.update({
-    where: { id: usuario.id },
-    data: { ultimoAcceso: new Date() },
+    await transaccion.usuario.update({
+      where: { id: usuario.id },
+      data: { ultimoAcceso: ahora },
+    });
+
+    await transaccion.auditoria.create({
+      data: {
+        medicoId: usuario.medicoId,
+        usuarioId: usuario.id,
+        entidad: "AUTENTICACION",
+        accion: AccionAuditoria.INICIAR_SESION,
+        direccionIp,
+        datosNuevos: { resultado: "exitoso" },
+      },
+    });
+
+    return nuevaSesion;
   });
 
   respuesta.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookie());
@@ -132,9 +182,25 @@ autenticacionRutas.post(
       throw new ErrorAplicacion("La sesión no es válida.", 401, "SESION_NO_VALIDA");
     }
 
-    await baseDeDatos.sesion.update({
-      where: { id: solicitud.autenticacion.sesionId },
-      data: { revocadaEn: new Date() },
+    const autenticacion = solicitud.autenticacion;
+    const direccionIp = solicitud.ip || "ip-no-disponible";
+
+    await baseDeDatos.$transaction(async (transaccion) => {
+      await transaccion.sesion.update({
+        where: { id: autenticacion.sesionId },
+        data: { revocadaEn: new Date() },
+      });
+
+      await transaccion.auditoria.create({
+        data: {
+          medicoId: autenticacion.medicoId,
+          usuarioId: autenticacion.usuarioId,
+          entidad: "AUTENTICACION",
+          accion: AccionAuditoria.CERRAR_SESION,
+          direccionIp,
+          datosNuevos: { resultado: "exitoso" },
+        },
+      });
     });
 
     respuesta.clearCookie(NOMBRE_COOKIE_SESION, {

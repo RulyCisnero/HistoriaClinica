@@ -593,18 +593,90 @@ La identidad autenticada se incorpora a la solicitud desde la sesión persistida
 
 No hay endpoint público para crear cuentas ni para elegir especialidad. La especialidad se obtiene del médico relacionado con el usuario.
 
-### Pendientes antes de producción
+### Limitación persistente de intentos\n\nSe incorpora el modelo `IntentoAcceso`, que conserva contadores mediante hashes SHA-256 de identificadores de cuenta e IP, sin guardar el correo ni la dirección IP como clave de bloqueo. La política inicial bloquea una cuenta después de cinco intentos fallidos y una IP después de veinte, durante quince minutos. Un inicio de sesión correcto elimina los contadores correspondientes. Estos valores son parámetros iniciales y deberán ajustarse con pruebas y monitoreo.\n\nLos intentos fallidos, inicios y cierres de sesión generan eventos de auditoría. Los eventos no guardan contraseñas, tokens ni contenido clínico. La auditoría de intentos fallidos puede asociarse al usuario cuando la cuenta existe; para cuentas desconocidas se registra el evento sin inventar una identidad.\n\n### Aprovisionamiento de las cuentas iniciales\n\nEl script `scripts/crear-usuarios-iniciales.ts` crea en una única transacción los dos médicos y sus usuarios iniciales: Urología y Reumatología. Las especialidades y los nombres están fijados en el script; el operador solo proporciona correos y contraseñas mediante variables de entorno temporales. Las contraseñas deben tener al menos 14 caracteres. El script se niega a sobrescribir usuarios existentes y no expone un endpoint de registro.\n\nComando: `npm run usuarios:iniciales`. Debe ejecutarse únicamente después de aplicar la migración que crea las tablas correspondientes. Las variables `MEDICO_*_CLAVE` deben retirarse del entorno al terminar. No cargar estos secretos en el repositorio ni en servicios de despliegue de la API.\n\n### Pendientes antes de producción
 
-- Proceso seguro y de uso controlado para crear las dos cuentas iniciales y restablecer credenciales.
-- Limitación persistente de intentos de inicio de sesión y protección contra fuerza bruta.
-- Auditoría de inicio y cierre de sesión, intentos fallidos y operaciones sensibles.
+- Ejecutar el aprovisionamiento de las dos cuentas iniciales después de crear las tablas y verificar el procedimiento en un entorno de desarrollo.
+- Definir e implementar el restablecimiento seguro de credenciales.
+- Probar bajo concurrencia el bloqueo persistente por cuenta e IP y ajustar umbrales con monitoreo.
+- Completar auditoría de operaciones clínicas sensibles y probar la integridad del registro de auditoría.
 - Pruebas automatizadas de expiración, revocación, cookie, CORS, CSRF y aislamiento entre médicos.
 - Configuración de HTTPS, dominios y secretos en el entorno de despliegue.
 - Revisión independiente de seguridad.
 
 Esta primera implementación es una base de desarrollo y no constituye una certificación de seguridad ni habilita el uso con información clínica real.
 
-## 17. Estado actual y próximos pasos
+## 17. Módulo de pacientes: primera capa de API
+
+El módulo `pacientes` se registra bajo `/api/v1/pacientes`. Todas sus rutas requieren una sesión vigente y las operaciones que modifican datos también validan el origen de la solicitud.
+
+| Método | Ruta | Función |
+|---|---|---|
+| GET | `/api/v1/pacientes` | Búsqueda paginada por DNI, nombre y apellido; filtro por estado |
+| POST | `/api/v1/pacientes` | Alta de paciente |
+| GET | `/api/v1/pacientes/:pacienteId` | Ficha, antecedentes y coberturas |
+| PATCH | `/api/v1/pacientes/:pacienteId` | Actualización de datos y estado |
+| POST | `/api/v1/pacientes/:pacienteId/antecedentes` | Alta de antecedente |
+| PATCH | `/api/v1/pacientes/:pacienteId/antecedentes/:antecedenteId` | Edición o inactivación de antecedente |
+| POST | `/api/v1/pacientes/:pacienteId/coberturas` | Alta de cobertura |
+| POST | `/api/v1/pacientes/:pacienteId/coberturas/:coberturaId/finalizar` | Cierre de vigencia |
+
+### Aislamiento y validaciones
+
+- El `medicoId` y el `usuarioId` se obtienen exclusivamente de la sesión; el contrato rechaza propiedades adicionales.
+- Cada búsqueda y operación de paciente filtra por el médico autenticado.
+- El DNI se normaliza quitando puntos, espacios y guiones; la unicidad se mantiene por médico.
+- Las respuestas no incluyen hashes de contraseñas ni tokens.
+- Las entradas se validan con Zod, incluyendo UUID, fechas, email, longitudes y paginación.
+- Las bajas de pacientes y antecedentes son lógicas; se conserva el registro.
+- El historial de coberturas no se sobrescribe: se finaliza la vigencia y se crea un nuevo registro.
+- Se auditan altas, modificaciones y accesos a la ficha. La auditoría registra metadatos de la acción y evita copiar datos clínicos completos.
+- La creación de coberturas se ejecuta con aislamiento Serializable para reducir conflictos concurrentes al mantener una única cobertura activa por paciente y médico.
+
+La validación de aplicación no reemplaza restricciones de base de datos. Antes de migrar se deben agregar y probar restricciones SQL para reglas que dependan de índices parciales y rangos de fechas. La primera migración sigue pendiente.
+
+## 18. Módulo de agenda y turnos: primera capa de API
+
+El módulo se registra bajo `/api/v1/agenda`. Todas las rutas requieren una sesión válida; las operaciones que modifican información también verifican el origen de la solicitud. El profesional se obtiene siempre de la sesión.
+
+| Método | Ruta | Función |
+|---|---|---|
+| GET | `/horarios` | Listar horarios propios |
+| POST | `/horarios` | Crear rango horario semanal |
+| PATCH | `/horarios/:horarioId` | Modificar o desactivar un horario |
+| POST | `/ausencias` | Registrar ausencia |
+| GET | `/agenda?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | Consultar turnos, ausencias y horarios |
+| POST | `/turnos` | Crear turno pendiente |
+| PATCH | `/turnos/:turnoId/reprogramar` | Reprogramar el mismo turno |
+| PATCH | `/turnos/:turnoId/estado` | Confirmar, atender, cancelar o marcar ausente |
+| GET | `/turnos/:turnoId/historial` | Consultar historial de cambios |
+
+### Reglas de negocio aplicadas
+
+- Duración fija de 30 minutos, calculada por el servidor; el cliente no puede enviar una duración alternativa.
+- Las fechas de turnos y ausencias deben incluir zona horaria explícita. La interpretación del horario semanal utiliza `America/Argentina/Buenos_Aires`.
+- Los turnos nuevos y reprogramados deben ser futuros.
+- El turno debe quedar dentro de un rango horario activo del profesional y no puede cruzar medianoche.
+- No se permite reservar sobre ausencias ni superponer turnos activos del mismo profesional.
+- Solo se reservan pacientes activos pertenecientes al médico autenticado.
+- La reprogramación actualiza el turno existente y agrega el cambio al historial.
+- Las transiciones de estado son explícitas; los estados atendido, cancelado y ausente son terminales.
+- Las ausencias no se registran si ya existen turnos que ocupan ese horario (pendientes, confirmados, atendidos o ausentes); tampoco se permiten ausencias superpuestas.
+- Las operaciones críticas usan transacciones Serializable y devuelven conflicto recuperable cuando PostgreSQL detecta concurrencia.
+- La consulta de agenda limita el rango a 32 días y devuelve datos del paciente acotados a lo necesario para la agenda.
+- Se auditan altas y cambios de horarios, ausencias y turnos. El historial de turnos conserva fechas y estados anteriores/nuevos.
+
+### Límites y validaciones pendientes
+
+La validación en servicio reduce conflictos, pero no sustituye una restricción de base de datos. Antes de la primera migración se debe incorporar y probar una restricción PostgreSQL de exclusión para impedir solapamientos incluso ante escrituras concurrentes externas, excluyendo turnos cancelados. También deben revisarse índices y reglas de coherencia temporal mediante SQL de migración.
+
+La API rechaza cambios de horarios que dejen turnos futuros pendientes o confirmados fuera de los rangos activos resultantes. La interfaz deberá explicar el conflicto y facilitar su resolución manual.
+
+## 19. Estado actual y próximos pasos
+
+### Implementado en el esquema Prisma y API inicial
+
+- API inicial de pacientes, antecedentes y coberturas, protegida por sesión y con aislamiento por médico.
+- API inicial de agenda, horarios, ausencias, turnos e historial, con duración fija, validaciones de disponibilidad y auditoría.
 
 ### Implementado en el esquema Prisma
 
@@ -618,16 +690,16 @@ Esta primera implementación es una base de desarrollo y no constituye una certi
 
 ### Pendiente
 
-1. Ejecutar formato, validación y generación de Prisma Client en el entorno local.
-2. Revisar el esquema y resolver cualquier error de validación.
-3. Confirmar la conexión real con Neon mediante el endpoint de salud.
-4. Diseñar e incorporar agenda: horarios, ausencias, turnos e historial de cambios.
-5. Incorporar consultas y formularios específicos por especialidad.
-6. Incorporar documentos clínicos, rectificaciones y auditoría.
-7. Revisar el modelo relacional completo antes de crear la primera migración.
-8. Implementar autenticación, autorización y pruebas de aislamiento entre profesionales.
+1. Ejecutar formato, validación Prisma, generación de cliente, typecheck, pruebas de esquemas y build en el entorno local.
+2. Corregir los errores que aparezcan y completar pruebas de integración con PostgreSQL de desarrollo.
+3. Revisar la configuración de Neon y comprobar el endpoint de salud sin ejecutar migraciones.
+4. Completar pruebas de aislamiento entre los dos profesionales para pacientes, antecedentes y coberturas.
+5. Completar pruebas de integración y restricciones SQL de agenda para impedir solapamientos a nivel de base de datos.
+6. Incorporar consultas, formularios específicos por especialidad, diagnósticos y rectificaciones.
+7. Incorporar documentos clínicos con almacenamiento privado y auditoría de acceso.
+8. Revisar restricciones SQL adicionales y aprobar el modelo relacional antes de crear la primera migración.
 
-**No crear migraciones de dominio hasta revisar el modelo relacional completo y sus reglas de integridad.**
+**No crear migraciones ni ejecutar el aprovisionamiento de usuarios hasta completar la revisión de integridad y validar el esquema en el entorno local.**
 
 ---
 
