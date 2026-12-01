@@ -16,10 +16,10 @@ export async function registrarEventoAuditoria(
     data: {
       entidad: "AUTENTICACION",
       accion: evento.accion,
-      direccionIp: evento.direccionIp,
-      medicoId: evento.medicoId,
-      usuarioId: evento.usuarioId,
-      datosNuevos: evento.datos,
+      ...(evento.direccionIp ? { direccionIp: evento.direccionIp } : {}),
+      ...(evento.medicoId ? { medicoId: evento.medicoId } : {}),
+      ...(evento.usuarioId ? { usuarioId: evento.usuarioId } : {}),
+      ...(evento.datos ? { datosNuevos: evento.datos } : {}),
     },
   });
 }
