@@ -238,6 +238,7 @@ model CoberturaMedica {
   // que pertenezca a otro médico.
   paciente Paciente @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
 
+  @@unique([id, medicoId])
   @@index([medicoId, pacienteId, activa])
   @@index([medicoId, vigenteDesde, vigenteHasta])
   @@map("coberturas_medicas")
@@ -352,8 +353,8 @@ model Consulta {
 
   medico          Medico                 @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   paciente        Paciente               @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
-  turno           Turno?                 @relation(fields: [turnoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  cobertura       CoberturaMedica?       @relation(fields: [coberturaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  turno           Turno?                 @relation(fields: [turnoId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  cobertura       CoberturaMedica?       @relation(fields: [coberturaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
   diagnosticos    DiagnosticoConsulta[]
   urologia        ConsultaUrologia?
   reumatologia    ConsultaReumatologia?
@@ -444,7 +445,7 @@ model DocumentoClinico {
 
   medico   Medico   @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   paciente Paciente @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
-  consulta Consulta? @relation(fields: [consultaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  consulta Consulta? @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
   usuario  Usuario  @relation(fields: [usuarioId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([medicoId, pacienteId, creadoEn])
