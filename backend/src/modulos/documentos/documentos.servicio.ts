@@ -73,7 +73,7 @@ export async function subirDocumento(
     }
 
     const nombreArchivo = archivo.originalname
-      .replace(/[\\/\\u0000-\\u001f\\u007f]/g, "_")
+      .replace(/[\/\u0000-\u001f\u007f]/g, "_")
       .trim()
       .slice(0, 255) || "documento";
     const documento = await baseDeDatos.$transaction(async (transaccion) => {
