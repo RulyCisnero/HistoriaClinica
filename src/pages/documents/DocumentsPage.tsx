@@ -40,7 +40,7 @@ export function DocumentsPage({
         <div className="document-results-heading"><strong>{filtered.length} archivos</strong><span>Solo documentos del registro de {patients.length} pacientes</span></div>
         <DocumentList documents={filtered} patients={patients} consultations={consultations} />
       </div>
-      <p className="helper-note">Los archivos se vinculan a una consulta y permanecen asociados al paciente. En esta versión de demostración se guardan temporalmente en el navegador.</p>
+      <p className="helper-note">Los archivos se almacenan de forma privada en el servidor y permanecen asociados al paciente; la consulta vinculada es opcional.</p>
     </>
   );
 }
