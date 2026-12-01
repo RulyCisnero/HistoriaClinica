@@ -183,6 +183,7 @@ export function AgendaCard({
       </div>
       <StatusPill status={a.status} />
       {(a.status === "Pendiente" || a.status === "Confirmado") && <button className="text-action" onClick={() => onReprogram(a)}>Reprogramar</button>}
+      {(a.status === "Pendiente" || a.status === "Confirmado") && <button className="text-action danger-action" onClick={() => onStatus(a.id, "Cancelado")}>Cancelar</button>}
       <button className="text-action" onClick={() => onPatient(patient.id)}>
         Ficha
       </button>
