@@ -168,7 +168,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isAuthenticated || !usuario) return;
-    if (section !== "Consultas" && !selectedPatient) return;
+    if (section !== "Consultas" && section !== "Documentos" && !selectedPatient) return;
     const pacientesObjetivo = selectedPatient
       ? patients.filter(paciente => paciente.id === selectedPatient)
       : patients;
