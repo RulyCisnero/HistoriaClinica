@@ -262,6 +262,41 @@ export async function actualizarHorario(
         }
       }
 
+      const otrosHorarios = await transaccion.horarioMedico.findMany({
+        where: { medicoId, diaSemana: anterior.diaSemana, activo: true, id: { not: horarioId } },
+      });
+      const rangosResultantes = [
+        ...otrosHorarios.map((horario) => ({
+          desde: horaDesdeBase(horario.horaInicio),
+          hasta: horaDesdeBase(horario.horaFin),
+        })),
+        ...(activo ? [{ desde: inicio, hasta: fin }] : []),
+      ];
+      const turnosFuturos = await transaccion.turno.findMany({
+        where: {
+          medicoId,
+          estado: { in: [EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO] },
+          fechaInicio: { gt: new Date() },
+        },
+        select: { fechaInicio: true, fechaFin: true },
+      });
+      const dejaTurnosFueraDeHorario = turnosFuturos.some((turno) => {
+        const localInicio = fechaLocalYHora(turno.fechaInicio);
+        if (localInicio.diaSemana !== anterior.diaSemana) return false;
+        const localFin = fechaLocalYHora(turno.fechaFin);
+        return !rangosResultantes.some((rango) =>
+          localInicio.hora >= rango.desde &&
+          localFin.hora <= rango.hasta &&
+          localInicio.diaSemana === localFin.diaSemana,
+        );
+      });
+      if (dejaTurnosFueraDeHorario) {
+        throw errorConflicto(
+          "El cambio dejaría turnos pendientes o confirmados fuera del horario de atención. Reprogramalos o cancelalos primero.",
+          "HORARIO_CON_TURNOS_FUTUROS",
+        );
+      }
+
       const actualizado = await transaccion.horarioMedico.update({
         where: { id: horarioId },
         data: {
@@ -507,38 +542,78 @@ export async function cambiarEstadoTurno(
   }
 }
 
-export async function consultarAgenda(medicoId: string, filtros: FiltrosAgenda) {
+export async function consultarAgenda(
+  medicoId: string,
+  usuarioId: string,
+  filtros: FiltrosAgenda,
+) {
   const desde = fechaDesdeTexto(filtros.desde);
   const hasta = new Date(fechaDesdeTexto(filtros.hasta).getTime() + 86400000);
-  const [turnos, ausencias, horarios] = await baseDeDatos.$transaction([
-    baseDeDatos.turno.findMany({
-      where: { medicoId, fechaInicio: { gte: desde, lt: hasta } },
-      include: {
-        paciente: { select: { id: true, dni: true, nombre: true, apellido: true, telefono: true } },
-      },
-      orderBy: { fechaInicio: "asc" },
-    }),
-    baseDeDatos.ausenciaMedica.findMany({
-      where: { medicoId, fechaInicio: { lt: hasta }, fechaFin: { gt: desde } },
-      orderBy: { fechaInicio: "asc" },
-    }),
-    baseDeDatos.horarioMedico.findMany({
-      where: { medicoId, activo: true },
-      orderBy: [{ diaSemana: "asc" }, { horaInicio: "asc" }],
-    }),
-  ]);
 
-  return { desde: filtros.desde, hasta: filtros.hasta, turnos, ausencias, horarios };
+  return baseDeDatos.$transaction(async (transaccion) => {
+    const [turnos, ausencias, horarios] = await Promise.all([
+      transaccion.turno.findMany({
+        where: { medicoId, fechaInicio: { gte: desde, lt: hasta } },
+        include: {
+          paciente: {
+            select: { id: true, dni: true, nombre: true, apellido: true, telefono: true },
+          },
+        },
+        orderBy: { fechaInicio: "asc" },
+      }),
+      transaccion.ausenciaMedica.findMany({
+        where: { medicoId, fechaInicio: { lt: hasta }, fechaFin: { gt: desde } },
+        orderBy: { fechaInicio: "asc" },
+      }),
+      transaccion.horarioMedico.findMany({
+        where: { medicoId, activo: true },
+        orderBy: [{ diaSemana: "asc" }, { horaInicio: "asc" }],
+      }),
+    ]);
+
+    await registrarAuditoria(
+      transaccion,
+      medicoId,
+      usuarioId,
+      "AGENDA",
+      undefined,
+      AccionAuditoria.CONSULTAR,
+      { desde: filtros.desde, hasta: filtros.hasta, cantidadTurnos: turnos.length },
+    );
+
+    return { desde: filtros.desde, hasta: filtros.hasta, turnos, ausencias, horarios };
+  });
 }
 
-export async function obtenerHistorialTurno(medicoId: string, turnoId: string) {
-  const turno = await baseDeDatos.turno.findFirst({
-    where: { id: turnoId, medicoId },
-    select: { id: true },
-  });
-  if (!turno) throw new ErrorAplicacion("No se encontró el turno solicitado.", 404, "TURNO_NO_ENCONTRADO");
-  return baseDeDatos.historialTurno.findMany({
-    where: { turnoId, medicoId },
-    orderBy: { creadoEn: "desc" },
+export async function obtenerHistorialTurno(
+  medicoId: string,
+  usuarioId: string,
+  turnoId: string,
+) {
+  return baseDeDatos.$transaction(async (transaccion) => {
+    const turno = await transaccion.turno.findFirst({
+      where: { id: turnoId, medicoId },
+      select: { id: true },
+    });
+    if (!turno) {
+      throw new ErrorAplicacion("No se encontró el turno solicitado.", 404, "TURNO_NO_ENCONTRADO");
+    }
+
+    const historial = await transaccion.historialTurno.findMany({
+      where: { turnoId, medicoId },
+      orderBy: { creadoEn: "desc" },
+    });
+
+    await registrarAuditoria(
+      transaccion,
+      medicoId,
+      usuarioId,
+      "HISTORIAL_TURNO",
+      turnoId,
+      AccionAuditoria.CONSULTAR,
+      { cantidadEventos: historial.length },
+    );
+
+    return historial;
   });
 }
