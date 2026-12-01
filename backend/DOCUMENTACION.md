@@ -652,16 +652,16 @@ La validación de aplicación no reemplaza restricciones de base de datos. Antes
 
 ### Pendiente
 
-1. Ejecutar formato, validación y generación de Prisma Client en el entorno local.
-2. Revisar el esquema y resolver cualquier error de validación.
-3. Confirmar la conexión real con Neon mediante el endpoint de salud.
-4. Diseñar e incorporar agenda: horarios, ausencias, turnos e historial de cambios.
-5. Incorporar consultas y formularios específicos por especialidad.
-6. Incorporar documentos clínicos, rectificaciones y auditoría.
-7. Revisar el modelo relacional completo antes de crear la primera migración.
-8. Implementar autenticación, autorización y pruebas de aislamiento entre profesionales.
+1. Ejecutar formato, validación Prisma, generación de cliente, typecheck, pruebas de esquemas y build en el entorno local.
+2. Corregir los errores que aparezcan y completar pruebas de integración con PostgreSQL de desarrollo.
+3. Revisar la configuración de Neon y comprobar el endpoint de salud sin ejecutar migraciones.
+4. Completar pruebas de aislamiento entre los dos profesionales para pacientes, antecedentes y coberturas.
+5. Incorporar agenda y turnos a nivel de API, incluyendo reglas de horario, duración fija y solapamientos.
+6. Incorporar consultas, formularios específicos por especialidad, diagnósticos y rectificaciones.
+7. Incorporar documentos clínicos con almacenamiento privado y auditoría de acceso.
+8. Revisar restricciones SQL adicionales y aprobar el modelo relacional antes de crear la primera migración.
 
-**No crear migraciones de dominio hasta revisar el modelo relacional completo y sus reglas de integridad.**
+**No crear migraciones ni ejecutar el aprovisionamiento de usuarios hasta completar la revisión de integridad y validar el esquema en el entorno local.**
 
 ---
 
