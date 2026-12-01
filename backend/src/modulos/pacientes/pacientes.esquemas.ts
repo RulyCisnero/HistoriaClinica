@@ -15,6 +15,11 @@ const esquemaDni = z
   .transform((valor) => valor.replace(/[.\s-]/g, ""))
   .pipe(z.string().regex(/^\d{6,12}$/, "El DNI debe contener entre 6 y 12 dígitos."));
 
+const esquemaFechaNacimiento = esquemaFecha.refine(
+  (valor) => valor <= new Date().toISOString().slice(0, 10),
+  "La fecha de nacimiento no puede ser futura.",
+);
+
 const esquemaNombre = z.string().trim().min(2).max(100);
 const esquemaTelefono = z.string().trim().max(40).nullable().optional();
 const esquemaEmail = z
@@ -27,7 +32,7 @@ export const esquemaCrearPaciente = z.object({
   dni: esquemaDni,
   nombre: esquemaNombre,
   apellido: esquemaNombre,
-  fechaNacimiento: esquemaFecha.nullable().optional(),
+  fechaNacimiento: esquemaFechaNacimiento.nullable().optional(),
   telefono: esquemaTelefono,
   email: esquemaEmail,
 }).strict();
