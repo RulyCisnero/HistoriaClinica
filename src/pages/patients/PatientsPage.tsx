@@ -45,7 +45,7 @@ export function PatientProfile({
     <>
       <button className="back-link" onClick={onBack}><ChevronLeft size={16} /> Volver a pacientes</button>
       <div className="patient-profile-head">
-        <div className="patient-heading"><div className="avatar profile-avatar">{initials(p)}</div><div><div className="eyebrow">FICHA DEL PACIENTE</div><h1>{fullName(p)}</h1><p>DNI {p.dni} · Nacimiento {formatDate(p.birth)}</p></div></div>
+        <div className="patient-heading"><div className="avatar profile-avatar">{initials(p)}</div><div><div className="eyebrow">FICHA DEL PACIENTE</div><h1>{fullName(p)}</h1><p>DNI {p.dni} · Nacimiento {p.birth ? formatDate(p.birth) : "No informado"}</p></div></div>
         <div className="profile-actions"><button className="btn secondary" onClick={onEdit}><Pencil size={15} /> Editar ficha</button><button className="btn primary" onClick={onConsult}><Plus size={16} /> Nueva consulta</button></div>
       </div>
       <div className="patient-tabs">{(["Resumen", "Historia clínica", "Antecedentes", "Documentos"] as const).map(t => <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>{t}</button>)}</div>
