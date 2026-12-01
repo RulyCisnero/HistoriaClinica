@@ -1,7 +1,7 @@
 export type Specialty = "Urología" | "Reumatología";
 export type Section =
   "Inicio" | "Agenda" | "Pacientes" | "Consultas" | "Documentos" | "Configuración";
-export type Identificador = string;
+export type Identificador = string | number;
 export type InsuranceCoverage = {
   id: Identificador;
   provider: string;
