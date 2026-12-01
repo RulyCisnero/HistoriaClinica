@@ -16,6 +16,7 @@ export function AgendaPage({
   onPatient,
   onStatus,
   onStart,
+  onReprogram,
 }: {
   appointments: Appointment[];
   patients: Patient[];
@@ -27,6 +28,7 @@ export function AgendaPage({
   onPatient: (id: Identificador) => void;
   onStatus: (id: Identificador, s: AppointmentStatus) => void;
   onStart: (id: Identificador, appointmentId?: Identificador) => void;
+  onReprogram: (turno: Appointment) => void;
 }) {
   const shift = (n: number) => {
     const d = new Date(date + "T12:00:00");
@@ -100,6 +102,7 @@ export function AgendaPage({
                         onPatient={onPatient}
                         onStatus={onStatus}
                         onStart={onStart}
+                        onReprogram={onReprogram}
                       />
                     ))}
                 </div>
@@ -141,12 +144,14 @@ export function AgendaCard({
   onPatient,
   onStatus,
   onStart,
+  onReprogram,
 }: {
   a: Appointment;
   patient: Patient;
   onPatient: (id: Identificador) => void;
   onStatus: (id: Identificador, s: AppointmentStatus) => void;
   onStart: (id: Identificador, appointmentId?: Identificador) => void;
+  onReprogram: (turno: Appointment) => void;
 }) {
   return (
     <div className="agenda-card">
@@ -157,6 +162,7 @@ export function AgendaCard({
         <span>{a.reason || "Consulta"}</span>
       </div>
       <StatusPill status={a.status} />
+      {(a.status === "Pendiente" || a.status === "Confirmado") && <button className="text-action" onClick={() => onReprogram(a)}>Reprogramar</button>}
       <button className="text-action" onClick={() => onPatient(patient.id)}>
         Ficha
       </button>
