@@ -238,8 +238,10 @@ export default function App() {
     notify("Documento guardado en el almacenamiento privado.");
   };
   const updateAppointment = async (id: Identificador, status: AppointmentStatus) => {
+    const motivo = status === "Cancelado" ? window.prompt("Motivo de cancelación (opcional):") : undefined;
+    if (motivo === null) return;
     try {
-      const turno = await cambiarEstadoTurnoApi(String(id), status);
+      const turno = await cambiarEstadoTurnoApi(String(id), status, motivo?.trim() || undefined);
       setAppointments(items => items.map(item => item.id === turno.id ? turno : item));
       notify(`Turno actualizado: ${status.toLowerCase()}.`);
     } catch (error) {
