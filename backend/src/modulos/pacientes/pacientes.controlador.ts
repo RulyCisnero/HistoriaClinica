@@ -41,6 +41,7 @@ export async function obtener(solicitud: Request, respuesta: Response) {
   const paciente = await servicio.obtenerPaciente(
     identidad.medicoId,
     obtenerId(solicitud.params.pacienteId ?? ""),
+    identidad.usuarioId,
   );
   respuesta.status(200).json({ paciente });
 }
