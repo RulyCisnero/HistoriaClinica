@@ -38,6 +38,7 @@ npm run typecheck
 npm run build
 npm run prisma:validar
 npm run prisma:generar
+npm run usuarios:iniciales
 ```
 
 El servidor de desarrollo se inicia en `http://localhost:3000`.
@@ -52,7 +53,7 @@ Se incorporó una primera implementación de sesiones mediante cookie HttpOnly:
 
 Las contraseñas se verifican con hashes scrypt y las sesiones se almacenan mediante el hash SHA-256 del token. No existe registro público de usuarios.
 
-Esta implementación todavía requiere pruebas de integración, limitación persistente de intentos, provisión segura de las dos cuentas iniciales, auditoría completa y revisión de configuración de producción. No utilizar con datos reales.
+La autenticación registra inicios, cierres e intentos fallidos. Los intentos se limitan mediante registros persistentes con bloqueo temporal por cuenta e IP. El comando `npm run usuarios:iniciales` permite crear las dos cuentas iniciales después de aplicar la migración correspondiente; requiere variables de entorno temporales y no modifica cuentas existentes. Todavía requiere pruebas de integración, controles operativos adicionales y revisión de configuración de producción. No utilizar con datos reales.
 
 ## Comprobación inicial
 
