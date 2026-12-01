@@ -382,8 +382,8 @@ export default function App() {
       const datos = {
         categoria: antecedentDraft.category,
         descripcion: antecedentDraft.description.trim(),
-        ...(antecedentDraft.startDate ? { fechaInicio: antecedentDraft.startDate } : {}),
-        ...(antecedentDraft.endDate ? { fechaFin: antecedentDraft.endDate } : {}),
+        fechaInicio: antecedentDraft.startDate || null,
+        fechaFin: antecedentDraft.endDate || null,
       };
       const paciente = antecedentEditingId
         ? await actualizarAntecedenteApi(String(selected.id), antecedentEditingId, datos)
