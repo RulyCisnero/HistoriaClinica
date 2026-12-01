@@ -434,7 +434,64 @@ Prisma define las claves, relaciones e índices principales, pero algunas reglas
 
 La estructura no autoriza todavía a cargar datos reales: faltan autenticación completa, autorización, auditoría, pruebas y revisión de seguridad.
 
-## 12. Estado actual y próximos pasos
+
+## 12. Modelo de datos: agenda y turnos
+
+El esquema incorpora los modelos de agenda del profesional. Cada horario, ausencia, turno e historial queda asociado al médico responsable.
+
+### `HorarioMedico`
+
+Define los bloques semanales de atención del profesional.
+
+- `diaSemana` utiliza el enum `DiaSemana`.
+- `horaInicio` y `horaFin` utilizan el tipo SQL `TIME`, porque representan horas del día y no instantes.
+- Se permiten varios bloques por día para contemplar pausas entre horarios.
+- `activo` permite deshabilitar un bloque sin eliminar su configuración histórica.
+
+La capa de servicio deberá validar que la hora de fin sea posterior a la de inicio y que los bloques activos del mismo médico no se superpongan.
+
+### `AusenciaMedica`
+
+Representa un período en el que el profesional no atenderá.
+
+- `fechaInicio` y `fechaFin` son instantes con zona horaria.
+- `motivo` es opcional.
+- Los períodos se consultan por médico y rango de fechas.
+
+La capa de servicio deberá validar que el fin sea posterior al inicio y advertir si la ausencia se superpone con turnos existentes. No se cancelarán turnos automáticamente: la resolución será manual, de acuerdo con la decisión funcional del proyecto.
+
+### `Turno`
+
+Representa una reserva cargada manualmente por el profesional.
+
+- Pertenece a un médico y a un paciente.
+- La relación compuesta con `Paciente` impide asignar un paciente perteneciente a otro profesional.
+- `fechaInicio` y `fechaFin` se guardan como instantes con zona horaria.
+- Los estados disponibles son `PENDIENTE`, `CONFIRMADO`, `ATENDIDO`, `CANCELADO` y `AUSENTE`.
+- Los turnos nuevos comienzan en estado `PENDIENTE`.
+- La duración funcional acordada es fija: 30 minutos.
+
+La duración no queda garantizada únicamente por el tipo de dato Prisma. Se impondrá una restricción SQL en una migración revisada y se validará también en el servicio. La prevención de superposiciones entre turnos activos del mismo profesional requiere una restricción de exclusión de PostgreSQL o una estrategia transaccional equivalente; no debe depender solamente de una comprobación previa en la interfaz.
+
+### `HistorialTurno`
+
+Registra las operaciones relevantes realizadas sobre un turno: creación, reprogramación, cambio de estado y modificación.
+
+Conserva fechas y estados anteriores/nuevos, usuario responsable, motivo opcional y fecha de registro. La relación compuesta con turno y usuario exige que ambos pertenezcan al mismo médico.
+
+El historial será de solo agregado desde la aplicación: las operaciones ordinarias no deben actualizar ni borrar registros históricos.
+
+### Reglas que implementará la capa de aplicación
+
+- Un turno dura exactamente 30 minutos.
+- No se permiten superposiciones de turnos no cancelados del mismo profesional.
+- Un turno debe pertenecer al horario laboral configurado, salvo una excepción explícita que el servicio deberá controlar.
+- No se asignan turnos dentro de ausencias médicas.
+- Reprogramar modifica el turno existente y agrega un registro de historial en la misma transacción.
+- Cancelar conserva el turno y permite registrar un motivo opcional.
+- El médico autenticado se obtiene de la sesión; nunca se toma el ámbito de autorización de un `medicoId` enviado por el navegador.
+
+## 13. Estado actual y próximos pasos
 
 ### Implementado en el esquema Prisma
 
@@ -443,6 +500,8 @@ La estructura no autoriza todavía a cargar datos reales: faltan autenticación 
 - Antecedentes múltiples, categorizados e inactivables.
 - Historial de coberturas médicas.
 - Relaciones compuestas para impedir que antecedentes y coberturas se asocien a pacientes de otro médico.
+- Agenda: horarios semanales, ausencias, turnos e historial de modificaciones.
+- Relaciones compuestas para mantener turnos e historial dentro del ámbito del profesional.
 
 ### Pendiente
 
