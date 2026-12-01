@@ -474,6 +474,13 @@ export default function App() {
       // La sesión local se limpia aunque el servidor no responda.
     } finally {
       setUsuario(null);
+      setPatientsBySpecialty({ Urología: [], Reumatología: [] });
+      setAppointmentsBySpecialty({ Urología: [], Reumatología: [] });
+      setHorariosBySpecialty({ Urología: [], Reumatología: [] });
+      setConsultationsBySpecialty({ Urología: [], Reumatología: [] });
+      setDocumentsBySpecialty({ Urología: [], Reumatología: [] });
+      setSearch("");
+      setDocumentSearch("");
       setIsAuthenticated(false);
       setSelectedPatient(null);
       setShowConsultation(false);
