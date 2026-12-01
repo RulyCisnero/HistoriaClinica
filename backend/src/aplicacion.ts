@@ -26,6 +26,7 @@ aplicacion.use(
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "X-CSRF-Token"],
+    exposedHeaders: ["Content-Disposition"],
   }),
 );
 aplicacion.use(express.json({ limit: "1mb" }));
