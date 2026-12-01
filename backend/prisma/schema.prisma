@@ -409,19 +409,11 @@ model ConsultaUrologia {
 }
 
 model ConsultaReumatologia {
-<<<<<<< HEAD
   id            String   @id @default(uuid()) @db.Uuid
   medicoId      String   @map("medico_id") @db.Uuid
-  consultaId    String   @unique @map("consulta_id") @db.Uuid
+  consultaId    String   @map("consulta_id") @db.Uuid
   datos         Json     @db.JsonB
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-=======
-  id          String   @id @default(uuid()) @db.Uuid
-  medicoId    String   @map("medico_id") @db.Uuid
-  consultaId  String   @map("consulta_id") @db.Uuid
-  datos       Json     @db.JsonB
-  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
->>>>>>> a237499cb7781a011ea22bee6d0dd60d423751fb
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   consulta Consulta @relation(fields: [consultaId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
