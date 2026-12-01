@@ -92,16 +92,34 @@ export async function listarPacientes(medicoId: string, filtros: FiltrosPaciente
   };
 }
 
-export async function obtenerPaciente(medicoId: string, pacienteId: string) {
-  const paciente = await baseDeDatos.paciente.findFirst({
-    where: { id: pacienteId, medicoId },
-    include: {
-      antecedentes: { orderBy: [{ activo: "desc" }, { creadoEn: "desc" }] },
-      coberturas: { orderBy: [{ vigenteDesde: "desc" }, { creadoEn: "desc" }] },
-    },
+export async function obtenerPaciente(
+  medicoId: string,
+  pacienteId: string,
+  usuarioId: string,
+) {
+  return baseDeDatos.$transaction(async (transaccion) => {
+    const paciente = await transaccion.paciente.findFirst({
+      where: { id: pacienteId, medicoId },
+      include: {
+        antecedentes: { orderBy: [{ activo: "desc" }, { creadoEn: "desc" }] },
+        coberturas: { orderBy: [{ vigenteDesde: "desc" }, { creadoEn: "desc" }] },
+      },
+    });
+    if (!paciente) throw errorPacienteNoEncontrado();
+
+    await transaccion.auditoria.create({
+      data: {
+        medicoId,
+        usuarioId,
+        entidad: "PACIENTE",
+        registroId: pacienteId,
+        accion: AccionAuditoria.CONSULTAR,
+        datosNuevos: { seccion: "ficha_paciente" },
+      },
+    });
+
+    return paciente;
   });
-  if (!paciente) throw errorPacienteNoEncontrado();
-  return paciente;
 }
 
 export async function crearPaciente(medicoId: string, datos: DatosCrearPaciente, usuarioId: string) {
@@ -281,41 +299,65 @@ export async function crearCobertura(
   usuarioId: string,
 ) {
   await exigirPaciente(medicoId, pacienteId);
-  const coberturaActiva = await baseDeDatos.coberturaMedica.findFirst({
-    where: { medicoId, pacienteId, activa: true },
-    select: { id: true },
-  });
-  if (coberturaActiva) {
-    throw new ErrorAplicacion(
-      "El paciente ya tiene una cobertura activa. Finalizala antes de registrar otra.",
-      409,
-      "COBERTURA_ACTIVA_EXISTENTE",
-    );
-  }
 
-  return baseDeDatos.$transaction(async (transaccion) => {
-    const cobertura = await transaccion.coberturaMedica.create({
-      data: {
-        medicoId,
-        pacienteId,
-        prestador: datos.prestador,
-        ...(datos.plan !== undefined ? { plan: datos.plan } : {}),
-        ...(datos.numeroAfiliado !== undefined ? { numeroAfiliado: datos.numeroAfiliado } : {}),
-        vigenteDesde: fechaDesdeTexto(datos.vigenteDesde)!,
-      },
-    });
-    await transaccion.auditoria.create({
-      data: {
-        medicoId,
-        usuarioId,
-        entidad: "COBERTURA_MEDICA",
-        registroId: cobertura.id,
-        accion: AccionAuditoria.CREAR,
-        datosNuevos: { pacienteId, prestador: cobertura.prestador, vigenteDesde: datos.vigenteDesde },
-      },
-    });
-    return cobertura;
-  });
+  try {
+    return await baseDeDatos.$transaction(async (transaccion) => {
+      const coberturaActiva = await transaccion.coberturaMedica.findFirst({
+        where: { medicoId, pacienteId, activa: true },
+        select: { id: true },
+      });
+
+      if (coberturaActiva) {
+        throw new ErrorAplicacion(
+          "El paciente ya tiene una cobertura activa. Finalizala antes de registrar otra.",
+          409,
+          "COBERTURA_ACTIVA_EXISTENTE",
+        );
+      }
+
+      const cobertura = await transaccion.coberturaMedica.create({
+        data: {
+          medicoId,
+          pacienteId,
+          prestador: datos.prestador,
+          ...(datos.plan !== undefined ? { plan: datos.plan } : {}),
+          ...(datos.numeroAfiliado !== undefined ? { numeroAfiliado: datos.numeroAfiliado } : {}),
+          vigenteDesde: fechaDesdeTexto(datos.vigenteDesde)!,
+        },
+      });
+
+      await transaccion.auditoria.create({
+        data: {
+          medicoId,
+          usuarioId,
+          entidad: "COBERTURA_MEDICA",
+          registroId: cobertura.id,
+          accion: AccionAuditoria.CREAR,
+          datosNuevos: {
+            pacienteId,
+            prestador: cobertura.prestador,
+            vigenteDesde: datos.vigenteDesde,
+          },
+        },
+      });
+
+      return cobertura;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2034"
+    ) {
+      throw new ErrorAplicacion(
+        "La cobertura del paciente cambió mientras se procesaba la operación. Volvé a intentarlo.",
+        409,
+        "CONFLICTO_COBERTURA",
+      );
+    }
+    throw error;
+  }
 }
 
 export async function finalizarCobertura(
@@ -358,4 +400,3 @@ export async function finalizarCobertura(
   });
 }
 
-export const estadosPaciente = Object.values(EstadoPaciente);
