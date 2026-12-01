@@ -18,6 +18,38 @@ enum Especialidad {
   @@map("especialidad")
 }
 
+
+enum DiaSemana {
+  LUNES
+  MARTES
+  MIERCOLES
+  JUEVES
+  VIERNES
+  SABADO
+  DOMINGO
+
+  @@map("dia_semana")
+}
+
+enum EstadoTurno {
+  PENDIENTE
+  CONFIRMADO
+  ATENDIDO
+  CANCELADO
+  AUSENTE
+
+  @@map("estado_turno")
+}
+
+enum AccionHistorialTurno {
+  CREACION
+  REPROGRAMACION
+  CAMBIO_ESTADO
+  MODIFICACION
+
+  @@map("accion_historial_turno")
+}
+
 enum EstadoPaciente {
   ACTIVO
   INACTIVO
@@ -46,7 +78,11 @@ model Medico {
   actualizadoEn DateTime    @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   usuario   Usuario?
-  pacientes Paciente[]
+  pacientes       Paciente[]
+  horarios        HorarioMedico[]
+  ausencias       AusenciaMedica[]
+  turnos          Turno[]
+  historialTurnos HistorialTurno[]
 
   @@index([especialidad, activo])
   @@map("medicos")
@@ -63,8 +99,10 @@ model Usuario {
   actualizadoEn DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   medico   Medico   @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  sesiones Sesion[]
+  sesiones        Sesion[]
+  historialTurnos HistorialTurno[]
 
+  @@unique([id, medicoId])
   @@index([activo])
   @@map("usuarios")
 }
@@ -105,6 +143,7 @@ model Paciente {
   medico       Medico           @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   antecedentes Antecedente[]
   coberturas   CoberturaMedica[]
+  turnos       Turno[]
 
   // Necesario para que los registros dependientes validen también
   // que el paciente pertenezca al mismo médico.
@@ -157,3 +196,84 @@ model CoberturaMedica {
   @@index([medicoId, vigenteDesde, vigenteHasta])
   @@map("coberturas_medicas")
 }
+
+// ============================================================
+// AGENDA, HORARIOS, AUSENCIAS Y TURNOS
+// ============================================================
+
+model HorarioMedico {
+  id            String    @id @default(uuid()) @db.Uuid
+  medicoId      String    @map("medico_id") @db.Uuid
+  diaSemana     DiaSemana @map("dia_semana")
+  horaInicio    DateTime  @map("hora_inicio") @db.Time(0)
+  horaFin       DateTime  @map("hora_fin") @db.Time(0)
+  activo        Boolean   @default(true)
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  medico Medico @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([medicoId, diaSemana, activo])
+  @@map("horarios_medicos")
+}
+
+model AusenciaMedica {
+  id          String   @id @default(uuid()) @db.Uuid
+  medicoId    String   @map("medico_id") @db.Uuid
+  fechaInicio DateTime @map("fecha_inicio") @db.Timestamptz(3)
+  fechaFin    DateTime @map("fecha_fin") @db.Timestamptz(3)
+  motivo      String?  @db.VarChar(500)
+  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  medico Medico @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([medicoId, fechaInicio, fechaFin])
+  @@map("ausencias_medicas")
+}
+
+model Turno {
+  id            String      @id @default(uuid()) @db.Uuid
+  medicoId      String      @map("medico_id") @db.Uuid
+  pacienteId    String      @map("paciente_id") @db.Uuid
+  fechaInicio   DateTime    @map("fecha_inicio") @db.Timestamptz(3)
+  fechaFin      DateTime    @map("fecha_fin") @db.Timestamptz(3)
+  motivo        String?     @db.VarChar(500)
+  estado        EstadoTurno @default(PENDIENTE)
+  observaciones String?     @db.Text
+  creadoEn      DateTime    @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime    @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  medico    Medico   @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paciente  Paciente @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  historial HistorialTurno[]
+
+  @@unique([id, medicoId])
+  @@index([medicoId, fechaInicio, estado])
+  @@index([medicoId, pacienteId, fechaInicio])
+  @@map("turnos")
+}
+
+model HistorialTurno {
+  id                  String                @id @default(uuid()) @db.Uuid
+  medicoId            String                @map("medico_id") @db.Uuid
+  turnoId             String                @map("turno_id") @db.Uuid
+  usuarioId           String                @map("usuario_id") @db.Uuid
+  accion              AccionHistorialTurno
+  fechaInicioAnterior DateTime?             @map("fecha_inicio_anterior") @db.Timestamptz(3)
+  fechaFinAnterior    DateTime?             @map("fecha_fin_anterior") @db.Timestamptz(3)
+  fechaInicioNueva    DateTime?             @map("fecha_inicio_nueva") @db.Timestamptz(3)
+  fechaFinNueva       DateTime?             @map("fecha_fin_nueva") @db.Timestamptz(3)
+  estadoAnterior      EstadoTurno?          @map("estado_anterior")
+  estadoNuevo         EstadoTurno?          @map("estado_nuevo")
+  motivo              String?               @db.VarChar(500)
+  creadoEn            DateTime              @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  medico  Medico  @relation(fields: [medicoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  turno   Turno   @relation(fields: [turnoId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  usuario Usuario @relation(fields: [usuarioId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([medicoId, turnoId, creadoEn])
+  @@index([medicoId, usuarioId, creadoEn])
+  @@map("historial_turnos")
+}
+
