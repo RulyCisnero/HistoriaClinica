@@ -79,6 +79,24 @@ export default function App() {
   const [cargandoFicha, setCargandoFicha] = useState(false);
 
   useEffect(() => {
+    const manejarSesionExpirada = () => {
+      setUsuario(null);
+      setIsAuthenticated(false);
+      setPatientsBySpecialty({ Urología: [], Reumatología: [] });
+      setAppointmentsBySpecialty({ Urología: [], Reumatología: [] });
+      setHorariosBySpecialty({ Urología: [], Reumatología: [] });
+      setConsultationsBySpecialty({ Urología: [], Reumatología: [] });
+      setDocumentsBySpecialty({ Urología: [], Reumatología: [] });
+      setSelectedPatient(null);
+      setShowConsultation(false);
+      setActiveConsultation(null);
+      setSection("Inicio");
+    };
+    window.addEventListener("sesion-expirada", manejarSesionExpirada);
+    return () => window.removeEventListener("sesion-expirada", manejarSesionExpirada);
+  }, []);
+
+  useEffect(() => {
     let vigente = true;
     obtenerSesion()
       .then(({ usuario: usuarioActual }) => {
