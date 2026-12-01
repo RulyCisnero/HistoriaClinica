@@ -413,7 +413,7 @@ model ConsultaUrologia {
 model ConsultaReumatologia {
   id          String   @id @default(uuid()) @db.Uuid
   medicoId    String   @map("medico_id") @db.Uuid
-  consultaId  String   @unique @map("consulta_id") @db.Uuid
+  consultaId  String   @map("consulta_id") @db.Uuid
   datos       Json     @db.JsonB
   creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
