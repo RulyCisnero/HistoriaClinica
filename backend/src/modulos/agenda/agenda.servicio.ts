@@ -441,7 +441,7 @@ export async function reprogramarTurno(
     return await baseDeDatos.$transaction(async (transaccion) => {
       const anterior = await transaccion.turno.findFirst({ where: { id: turnoId, medicoId } });
       if (!anterior) throw new ErrorAplicacion("No se encontró el turno solicitado.", 404, "TURNO_NO_ENCONTRADO");
-      if (![EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO].includes(anterior.estado)) {
+      if (!([EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO] as EstadoTurno[]).includes(anterior.estado)) {
         throw new ErrorAplicacion("Solo se pueden reprogramar turnos pendientes o confirmados.", 409, "TURNO_NO_REPROGRAMABLE");
       }
 
@@ -507,7 +507,7 @@ export async function cambiarEstadoTurno(
         throw new ErrorAplicacion("La transición de estado solicitada no está permitida.", 409, "TRANSICION_TURNO_INVALIDA");
       }
       if (
-        [EstadoTurno.ATENDIDO, EstadoTurno.AUSENTE].includes(datos.estado) &&
+        ([EstadoTurno.ATENDIDO, EstadoTurno.AUSENTE] as EstadoTurno[]).includes(datos.estado) &&
         anterior.fechaInicio > new Date()
       ) {
         throw new ErrorAplicacion(
