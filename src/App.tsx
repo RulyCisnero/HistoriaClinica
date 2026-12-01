@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from "react";
 import { cerrarSesion, obtenerSesion, type UsuarioAutenticado } from "./services/autenticacion";
 import { listarPacientes, obtenerPaciente, crearPaciente as crearPacienteApi, actualizarPaciente as actualizarPacienteApi, crearAntecedente as crearAntecedenteApi, actualizarAntecedente as actualizarAntecedenteApi, crearCobertura as crearCoberturaApi, finalizarCobertura as finalizarCoberturaApi } from "./services/pacientes";
 import { listarDocumentos, subirDocumento } from "./services/documentos";
+import { listarConsultasPaciente, crearConsulta as crearConsultaApi, obtenerConsulta as obtenerConsultaApi, guardarConsulta as guardarConsultaApi, finalizarConsulta as finalizarConsultaApi, rectificarConsulta as rectificarConsultaApi } from "./services/consultas";
 
 export default function App() {
   const [specialty, setSpecialty] = useState<Specialty>("Urología");
@@ -58,6 +59,8 @@ export default function App() {
   const [activeConsultation, setActiveConsultation] = useState<Consultation | null>(null);
   const [preview, setPreview] = useState(false);
   const [rectify, setRectify] = useState<Consultation | null>(null);
+  const [rectificationDraft, setRectificationDraft] = useState({ motivo: "", contenido: "" });
+  const [cargandoConsultas, setCargandoConsultas] = useState(false);
   const [toast, setToast] = useState("");
   const [agendaView, setAgendaView] = useState<"Día" | "Semana" | "Mes">("Día");
   const [agendaDate, setAgendaDate] = useState(today);
@@ -145,6 +148,31 @@ export default function App() {
     return () => { vigente = false; };
   }, [isAuthenticated, selectedPatient, specialty]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !usuario) return;
+    if (section !== "Consultas" && !selectedPatient) return;
+    const pacientesObjetivo = selectedPatient
+      ? patients.filter(paciente => paciente.id === selectedPatient)
+      : patients;
+    if (pacientesObjetivo.length === 0) return;
+    let vigente = true;
+    setCargandoConsultas(true);
+    Promise.all(pacientesObjetivo.filter(paciente => typeof paciente.id === "string")
+      .map(paciente => listarConsultasPaciente(String(paciente.id))))
+      .then(listados => {
+        if (!vigente) return;
+        const recibidas = listados.flat();
+        setConsultationsBySpecialty(current => {
+          const idsPacientes = new Set(pacientesObjetivo.map(paciente => paciente.id));
+          const conservadas = current[specialty].filter(consulta => !idsPacientes.has(consulta.patientId));
+          return { ...current, [specialty]: [...conservadas, ...recibidas] };
+        });
+      })
+      .catch(error => { if (vigente) notify(error instanceof Error ? error.message : "No se pudieron cargar las consultas."); })
+      .finally(() => { if (vigente) setCargandoConsultas(false); });
+    return () => { vigente = false; };
+  }, [isAuthenticated, usuario?.id, section, selectedPatient, specialty, patients]);
+
   const doctor = {
     name: usuario ? `${usuario.nombre} ${usuario.apellido}` : "",
     role: specialty === "Urología" ? "Especialista en Urología" : "Especialista en Reumatología",
@@ -184,28 +212,54 @@ export default function App() {
     setAppointments(items => items.map(a => a.id === id ? { ...a, status } : a));
     notify(`Turno actualizado: ${status.toLowerCase()}.`);
   };
-  const openConsultation = (patientId: Identificador, appointmentId?: Identificador) => {
+  const openConsultation = async (patientId: Identificador, appointmentId?: Identificador) => {
     const patient = patients.find(p => p.id === patientId);
     if (!patient) { notify("No se encontró el paciente seleccionado."); return; }
     const existing = consultations.find(c => c.patientId === patientId && c.status === "Borrador");
-    setActiveConsultation(existing ?? {
-      id: Date.now(), patientId, date: today, time: fechaHoraArgentina().split(" ").slice(-1)[0] ?? "",
-      type: consultations.some(c => c.patientId === patientId && c.status === "Finalizada") ? "Seguimiento" : "Primera consulta",
-      status: "Borrador", reason: "", symptoms: "", exam: "", studies: "", diagnosis: "", plan: "", notes: "",
-      coverage: patient.insuranceCoverages?.find(c => c.status === "Activa") ?? null,
-    });
-    setShowConsultation(true); setPreview(false);
-    if (appointmentId) setAppointments(items => items.map(a => a.id === appointmentId ? { ...a, status: "Atendido" } : a));
+    try {
+      const consulta = existing ?? await crearConsultaApi(
+        String(patient.id),
+        patient.insuranceCoverages?.find(c => c.status === "Activa")?.id
+          ? String(patient.insuranceCoverages.find(c => c.status === "Activa")!.id)
+          : undefined,
+      );
+      setConsultationsBySpecialty(current => ({
+        ...current,
+        [specialty]: [consulta, ...current[specialty].filter(item => item.id !== consulta.id)],
+      }));
+      setActiveConsultation(consulta);
+      setShowConsultation(true);
+      setPreview(false);
+      if (appointmentId) setAppointments(items => items.map(a => a.id === appointmentId ? { ...a, status: "Atendido" } : a));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo iniciar la consulta.");
+    }
   };
-  const saveDraft = () => {
+  const saveDraft = async () => {
     if (!activeConsultation) return;
-    setConsultations(items => [...items.filter(c => c.id !== activeConsultation.id), { ...activeConsultation, status: "Borrador" }]);
-    setShowConsultation(false); setActiveConsultation(null); notify("Borrador guardado correctamente.");
+    try {
+      const guardada = await guardarConsultaApi(activeConsultation);
+      setConsultations(items => [guardada, ...items.filter(c => c.id !== guardada.id)]);
+      setShowConsultation(false);
+      setActiveConsultation(null);
+      notify("Borrador guardado en la historia clínica.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo guardar el borrador.");
+    }
   };
-  const finalizeConsultation = () => {
-    if (!activeConsultation) return;
-    setConsultations(items => [...items.filter(c => c.id !== activeConsultation.id), { ...activeConsultation, status: "Finalizada" }]);
-    setShowConsultation(false); setPreview(false); setActiveConsultation(null); notify("Evolución finalizada y bloqueada para edición.");
+  const finalizeConsultation = async () => {
+    if (!activeConsultation || typeof activeConsultation.id !== "string") return;
+    try {
+      await guardarConsultaApi(activeConsultation);
+      const finalizada = await finalizarConsultaApi(activeConsultation.id);
+      setConsultations(items => [finalizada, ...items.filter(c => c.id !== finalizada.id)]);
+      setShowConsultation(false);
+      setPreview(false);
+      setActiveConsultation(null);
+      notify("Evolución finalizada y bloqueada para edición.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo finalizar la consulta.");
+    }
   };
   const addPatient = async () => {
     if (!patientDraft.dni.trim() || !patientDraft.firstName.trim() || !patientDraft.lastName.trim() || !patientDraft.birth) {
@@ -393,7 +447,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)}><Menu size={20} /></button><span className="breadcrumb">Consultorio <ChevronRight size={14} /> <strong>{section}</strong></span></div><div className="topbar-right"><span className="today-label"><CalendarDays size={15} /> {fechaHoraArgentina()}</span><button className="icon-button notification" onClick={() => notify("No tenés notificaciones nuevas.")}><Bell size={18} /><i /></button><div className="avatar tiny">{doctor.initials}</div></div></header>
       <div className="page-content">
-        {selected ? <PatientProfile patient={selected} consultations={consultations.filter(c => c.patientId === selected.id)} documents={documents.filter(document => document.patientId === selected.id)} onUploadDocument={() => openDocumentUpload(selected.id)} tab={patientTab} setTab={setPatientTab} onBack={() => setSelectedPatient(null)} onConsult={() => openConsultation(selected.id)} onAddCoverage={() => setShowCoverageForm(true)} onEdit={abrirEdicionPaciente} onAddAntecedent={() => setShowAntecedentForm(true)} onToggleAntecedent={cambiarEstadoAntecedente} onFinishCoverage={finalizarCoberturaActual} loading={cargandoFicha} onRectify={setRectify} /> :
+        {selected ? <PatientProfile patient={selected} consultations={consultations.filter(c => c.patientId === selected.id)} documents={documents.filter(document => document.patientId === selected.id)} onUploadDocument={() => openDocumentUpload(selected.id)} tab={patientTab} setTab={setPatientTab} onBack={() => setSelectedPatient(null)} onConsult={() => openConsultation(selected.id)} onAddCoverage={() => setShowCoverageForm(true)} onEdit={abrirEdicionPaciente} onAddAntecedent={() => setShowAntecedentForm(true)} onToggleAntecedent={cambiarEstadoAntecedente} onFinishCoverage={finalizarCoberturaActual} loading={cargandoFicha} onRectify={consulta => { setRectificationDraft({ motivo: "", contenido: "" }); setRectify(consulta); }} /> :
           section === "Inicio" ? <DashboardPage doctor={doctor} appointments={todayAppointments} patients={patients} pending={pending} drafts={drafts} onNavigate={go} onPatient={setSelectedPatient} onAppointment={updateAppointment} onStart={openConsultation} onNewConsultation={() => { setConsultationPatientSearch(""); setShowConsultationPatientPicker(true); }} onNewAppointment={() => { setAppointmentDraft(current => ({ ...current, patientId: String(patients[0]?.id ?? "") })); setShowAppointmentForm(true); }} /> :
             section === "Agenda" ? <AgendaPage appointments={visibleAppointments} patients={patients} date={agendaDate} setDate={setAgendaDate} view={agendaView} setView={setAgendaView} onNew={() => setShowAppointmentForm(true)} onPatient={setSelectedPatient} onStatus={updateAppointment} onStart={openConsultation} /> :
               section === "Pacientes" ? <PatientsPage patients={visiblePatients} search={search} setSearch={setSearch} onNew={() => setShowPatientForm(true)} onOpen={setSelectedPatient} loading={cargandoPacientes} error={errorPacientes} /> :
@@ -471,7 +525,23 @@ export default function App() {
         <ConsultationEditor value={activeConsultation} onChange={setActiveConsultation} specialty={specialty} patient={patientById(patients, activeConsultation.patientId)} />}
       <div className="modal-actions">{activeConsultation.status === "Finalizada" ? <button className="btn secondary" onClick={() => setShowConsultation(false)}>Cerrar</button> : preview ? <><button className="btn secondary" onClick={() => setPreview(false)}>Volver a editar</button><button className="btn primary" onClick={finalizeConsultation}><CheckCircle2 size={16} /> Confirmar y finalizar</button></> : <><button className="btn secondary" onClick={saveDraft}><Save size={16} /> Guardar borrador</button><button className="btn primary" onClick={() => setPreview(true)}><Eye size={16} /> Vista previa</button></>}</div>
     </Modal>}
-    {rectify && <Modal title="Rectificar evolución" subtitle="La evolución original se conservará sin modificaciones." onClose={() => setRectify(null)}><div className="notice warning"><AlertCircle size={17} /> La rectificación quedará vinculada al documento original.</div><FormField label="Motivo de la rectificación"><textarea id="rectification" rows={4} placeholder="Describí el motivo y el contenido que debe aclararse o corregirse." /></FormField><div className="modal-actions"><button className="btn secondary" onClick={() => setRectify(null)}>Cancelar</button><button className="btn primary" onClick={() => { const value = (document.getElementById("rectification") as HTMLTextAreaElement)?.value.trim(); if (!value) { notify("Ingresá el motivo y contenido de la rectificación."); return; } setConsultations(items => [...items, { ...rectify, id: Date.now(), status: "Finalizada", rectification: value }]); setRectify(null); notify("Rectificación agregada al historial."); }}><Check size={16} /> Registrar rectificación</button></div></Modal>}
+    {rectify && <Modal title="Rectificar evolución" subtitle="La evolución original se conservará sin modificaciones." onClose={() => setRectify(null)}><div className="notice warning"><AlertCircle size={17} /> La rectificación quedará vinculada al documento original.</div><FormField label="Motivo de la rectificación *"><textarea rows={2} value={rectificationDraft.motivo} onChange={e => setRectificationDraft({ ...rectificationDraft, motivo: e.target.value })} placeholder="Por qué se realiza la rectificación..." /></FormField><FormField label="Contenido de la rectificación *"><textarea rows={4} value={rectificationDraft.contenido} onChange={e => setRectificationDraft({ ...rectificationDraft, contenido: e.target.value })} placeholder="Aclaración o corrección que se incorpora al historial..." /></FormField><div className="modal-actions"><button className="btn secondary" onClick={() => setRectify(null)}>Cancelar</button><button className="btn primary" onClick={async () => {
+      if (!rectify || typeof rectify.id !== "string") return;
+      if (rectificationDraft.motivo.trim().length < 5 || rectificationDraft.contenido.trim().length < 2) {
+        notify("Completá el motivo y el contenido de la rectificación.");
+        return;
+      }
+      try {
+        await rectificarConsultaApi(rectify.id, rectificationDraft.motivo.trim(), rectificationDraft.contenido.trim());
+        const actualizada = await obtenerConsultaApi(rectify.id);
+        setConsultations(items => [actualizada, ...items.filter(item => item.id !== actualizada.id)]);
+        setRectify(null);
+        setRectificationDraft({ motivo: "", contenido: "" });
+        notify("Rectificación registrada sin modificar la consulta original.");
+      } catch (error) {
+        notify(error instanceof Error ? error.message : "No se pudo registrar la rectificación.");
+      }
+    }}><Check size={16} /> Registrar rectificación</button></div></Modal>}
     {showDocumentUpload && <DocumentUploadModal patients={patients} consultations={consultations} initialPatientId={documentPatientId} onClose={() => { setShowDocumentUpload(false); setDocumentPatientId(undefined); }} onSave={addClinicalDocument} />}
     {toast && <div className="toast"><CheckCircle2 size={17} />{toast}</div>}
   </div>;
