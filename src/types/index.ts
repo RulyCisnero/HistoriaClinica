@@ -32,7 +32,6 @@ export type AppointmentStatus = "Pendiente" | "Confirmado" | "Atendido" | "Cance
 export type Appointment = {
   id: Identificador;
   patientId: Identificador;
-  appointmentId?: Identificador;
   date: string;
   time: string;
   reason: string;
@@ -41,6 +40,7 @@ export type Appointment = {
 export type Consultation = {
   id: Identificador;
   patientId: Identificador;
+  appointmentId?: Identificador;
   date: string;
   time: string;
   type: "Primera consulta" | "Seguimiento";
