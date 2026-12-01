@@ -9,6 +9,7 @@ import { autenticacionRutas } from "./modulos/autenticacion/autenticacion.rutas.
 import { pacientesRutas } from "./modulos/pacientes/pacientes.rutas.js";
 import { agendaRutas } from "./modulos/agenda/agenda.rutas.js";
 import { consultasRutas } from "./modulos/consultas/consultas.rutas.js";
+import { documentosRutas } from "./modulos/documentos/documentos.rutas.js";
 
 export const aplicacion = express();
 
@@ -34,6 +35,7 @@ aplicacion.use("/api/v1/autenticacion", autenticacionRutas);
 aplicacion.use("/api/v1/pacientes", pacientesRutas);
 aplicacion.use("/api/v1/agenda", agendaRutas);
 aplicacion.use("/api/v1/consultas", consultasRutas);
+aplicacion.use("/api/v1/documentos", documentosRutas);
 
 aplicacion.use(rutaNoEncontrada);
 aplicacion.use(manejarErrores);
