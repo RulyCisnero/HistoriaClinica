@@ -17,6 +17,7 @@ export function PatientProfile({
   onAddCoverage,
   onEdit,
   onAddAntecedent,
+  onEditAntecedent,
   onToggleAntecedent,
   onFinishCoverage,
   loading,
@@ -33,6 +34,7 @@ export function PatientProfile({
   onAddCoverage: () => void;
   onEdit: () => void;
   onAddAntecedent: () => void;
+  onEditAntecedent: (id: string) => void;
   onToggleAntecedent: (id: string, active: boolean) => void;
   onFinishCoverage: (id: string | number) => void;
   loading: boolean;
@@ -56,7 +58,7 @@ export function PatientProfile({
       {tab === "Antecedentes" && <section className="panel detail-card"><div className="panel-heading"><div><h2>Antecedentes del paciente</h2><p>Información de referencia editable en el perfil</p></div><button className="btn primary small-btn" onClick={onAddAntecedent}><Plus size={15}/> Agregar antecedente</button></div>
         {loading && <p className="form-hint">Cargando antecedentes...</p>}
         {(p.antecedentes ?? []).length === 0 && !loading && <EmptyState icon={ClipboardList} title="Sin antecedentes registrados" text="Agregá antecedentes personales, familiares, alergias o medicación habitual."/>}
-        {(p.antecedentes ?? []).map(a => <div className="antecedent-record" key={a.id}><div><strong>{({PERSONAL:"Personal",FAMILIAR:"Familiar",ALERGIA:"Alergia",MEDICACION_HABITUAL:"Medicación habitual",OTRO:"Otro"})[a.category]}</strong><p>{a.description}</p><small>{a.startDate ? `Desde ${formatDate(a.startDate)}` : "Sin fecha de inicio"}{a.endDate ? ` · Hasta ${formatDate(a.endDate)}` : ""}</small></div><StatusPill status={a.active ? "Activo" : "Inactivo"}/><button className="text-action" onClick={() => onToggleAntecedent(a.id, !a.active)}>{a.active ? "Desactivar" : "Reactivar"}</button></div>)}
+        {(p.antecedentes ?? []).map(a => <div className="antecedent-record" key={a.id}><div><strong>{({PERSONAL:"Personal",FAMILIAR:"Familiar",ALERGIA:"Alergia",MEDICACION_HABITUAL:"Medicación habitual",OTRO:"Otro"})[a.category]}</strong><p>{a.description}</p><small>{a.startDate ? `Desde ${formatDate(a.startDate)}` : "Sin fecha de inicio"}{a.endDate ? ` · Hasta ${formatDate(a.endDate)}` : ""}</small></div><StatusPill status={a.active ? "Activo" : "Inactivo"}/><button className="text-action" onClick={() => onEditAntecedent(a.id)}>Editar</button><button className="text-action" onClick={() => onToggleAntecedent(a.id, !a.active)}>{a.active ? "Desactivar" : "Reactivar"}</button></div>)}
         <div className="notice info">Estos antecedentes se consultan como referencia y no se copian automáticamente en cada evolución.</div></section>}
       {tab === "Documentos" && <PatientDocumentsPanel patient={p} documents={documents} consultations={consultations} onUpload={onUploadDocument} />}
     </>
