@@ -156,7 +156,7 @@ export async function crearConsulta(
     });
 
     return transaccion.consulta.findUniqueOrThrow({
-      where: { id: consultaId },
+      where: { id: consulta.id },
       include: { diagnosticos: true, urologia: true, reumatologia: true, rectificaciones: true },
     });
   });
