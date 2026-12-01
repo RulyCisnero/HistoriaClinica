@@ -558,7 +558,53 @@ Prisma modela las relaciones y restricciones declarativas, pero las siguientes r
 - La duración y exclusión de turnos, rangos de horarios y ausencias se deben imponer en la base además de validarse en servicios.
 - Toda consulta a datos de pacientes se filtra por el médico autenticado. El identificador de médico nunca se toma como autoridad desde el cliente.
 
-## 16. Estado actual y próximos pasos
+## 16. Autenticación y sesiones: primera implementación
+
+El módulo `autenticacion` expone los siguientes endpoints bajo `/api/v1/autenticacion`:
+
+| Método | Endpoint | Comportamiento |
+|---|---|---|
+| POST | `/iniciar-sesion` | Valida credenciales y crea una sesión |
+| GET | `/yo` | Devuelve la identidad asociada a la sesión vigente |
+| POST | `/cerrar-sesion` | Revoca la sesión actual y limpia la cookie |
+
+### Contraseñas
+
+El backend utiliza `scrypt` de Node.js con sal aleatoria por contraseña y comparación de hashes en tiempo constante. En la base se almacena únicamente el resultado derivado, nunca la contraseña original.
+
+### Tokens y sesiones
+
+- El token de sesión se genera con un generador criptográfico seguro.
+- El navegador recibe el token mediante una cookie `HttpOnly`; JavaScript del frontend no puede leerlo.
+- La base almacena solamente el hash SHA-256 del token.
+- La duración inicial configurada es de siete días.
+- El middleware verifica revocación, vencimiento y estado activo de usuario y médico.
+- El cierre de sesión revoca el registro persistente y elimina la cookie del navegador.
+
+### Protección de solicitudes
+
+El módulo valida el encabezado `Origin` en operaciones que modifican estado. CORS permite credenciales únicamente desde el origen configurado en `ORIGEN_FRONTEND`. En producción la cookie utiliza `Secure` y `SameSite=None`, por lo que exige HTTPS.
+
+La protección por origen es una defensa CSRF adicional, no reemplaza una revisión completa de despliegue, dominios, proxies y políticas de cookies.
+
+### Identidad y autorización
+
+La identidad autenticada se incorpora a la solicitud desde la sesión persistida. Los módulos de negocio deben obtener siempre `medicoId` desde ese contexto y nunca confiar en un identificador enviado por el cliente.
+
+No hay endpoint público para crear cuentas ni para elegir especialidad. La especialidad se obtiene del médico relacionado con el usuario.
+
+### Pendientes antes de producción
+
+- Proceso seguro y de uso controlado para crear las dos cuentas iniciales y restablecer credenciales.
+- Limitación persistente de intentos de inicio de sesión y protección contra fuerza bruta.
+- Auditoría de inicio y cierre de sesión, intentos fallidos y operaciones sensibles.
+- Pruebas automatizadas de expiración, revocación, cookie, CORS, CSRF y aislamiento entre médicos.
+- Configuración de HTTPS, dominios y secretos en el entorno de despliegue.
+- Revisión independiente de seguridad.
+
+Esta primera implementación es una base de desarrollo y no constituye una certificación de seguridad ni habilita el uso con información clínica real.
+
+## 17. Estado actual y próximos pasos
 
 ### Implementado en el esquema Prisma
 
