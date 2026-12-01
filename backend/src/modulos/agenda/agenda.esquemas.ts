@@ -1,4 +1,4 @@
-import { AccionHistorialTurno, DiaSemana, EstadoTurno } from "@prisma/client";
+import { DiaSemana, EstadoTurno } from "@prisma/client";
 import { z } from "zod";
 
 const esquemaHora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "La hora debe tener formato HH:mm.");
