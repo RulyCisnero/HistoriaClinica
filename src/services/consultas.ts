@@ -4,7 +4,7 @@ import type { Consultation, InsuranceCoverage } from "../types";
 type DiagnosticoApi = { id: string; descripcion: string; principal: boolean };
 type RectificacionApi = { id: string; motivo: string; contenido: string; creadoEn: string };
 type ConsultaApi = {
-  id: string; pacienteId: string; fechaHora: string;
+  id: string; pacienteId: string; turnoId: string | null; fechaHora: string;
   tipo: "PRIMERA_CONSULTA" | "SEGUIMIENTO";
   estado: "BORRADOR" | "FINALIZADA";
   motivoConsulta: string | null; sintomasEvolucion: string | null;
@@ -37,6 +37,7 @@ function mapearConsulta(consulta: ConsultaApi): Consultation {
   return {
     id: consulta.id,
     patientId: consulta.pacienteId,
+    ...(consulta.turnoId ? { appointmentId: consulta.turnoId } : {}),
     date: `${valores.year}-${valores.month}-${valores.day}`,
     time: hora,
     type: consulta.tipo === "PRIMERA_CONSULTA" ? "Primera consulta" : "Seguimiento",
