@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  esquemaActualizarAntecedente,
   esquemaActualizarPaciente,
   esquemaCrearAntecedente,
   esquemaCrearPaciente,
@@ -83,4 +84,22 @@ test("aplica paginación predeterminada y limita el tamaño de página", () => {
   assert.equal(resultado.data.limite, 20);
 
   assert.equal(esquemaListarPacientes.safeParse({ limite: 500 }).success, false);
+});
+
+test("permite inactivar un antecedente sin borrar su contenido", () => {
+  const resultado = esquemaActualizarAntecedente.safeParse({ activo: false });
+  assert.equal(resultado.success, true);
+  if (!resultado.success) return;
+  assert.equal(resultado.data.activo, false);
+});
+
+test("rechaza fechas de calendario inexistentes", () => {
+  assert.equal(
+    esquemaCrearAntecedente.safeParse({
+      categoria: "PERSONAL",
+      descripcion: "Antecedente de prueba",
+      fechaInicio: "2025-02-31",
+    }).success,
+    false,
+  );
 });
