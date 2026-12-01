@@ -236,7 +236,8 @@ model CoberturaMedica {
 
   // La FK compuesta impide asociar una cobertura a un paciente
   // que pertenezca a otro médico.
-  paciente Paciente @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  paciente  Paciente   @relation(fields: [pacienteId, medicoId], references: [id, medicoId], onDelete: Restrict, onUpdate: Cascade)
+  consultas Consulta[]
 
   @@unique([id, medicoId])
   @@index([medicoId, pacienteId, activa])
