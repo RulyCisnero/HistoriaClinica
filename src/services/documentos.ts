@@ -76,11 +76,14 @@ export async function descargarDocumento(documentoId: string) {
   }
   const archivo = await respuesta.blob();
   const url = URL.createObjectURL(archivo);
+  const disposicion = respuesta.headers.get("Content-Disposition") ?? "";
+  const nombreCodificado = disposicion.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const nombre = nombreCodificado ? decodeURIComponent(nombreCodificado) : "documento-clinico";
   const enlace = document.createElement("a");
   enlace.href = url;
-  enlace.download = "documento-clinico";
+  enlace.download = nombre;
   document.body.append(enlace);
   enlace.click();
   enlace.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
