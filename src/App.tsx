@@ -14,11 +14,14 @@ import { SettingsPage } from "./pages/settings/SettingsPage";
 import { LoginPage } from "./pages/auth/LoginPage";
 import { Modal } from "./components/shared/Modal";
 import { FormField } from "./components/shared/FormField";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { cerrarSesion, obtenerSesion, type UsuarioAutenticado } from "./services/autenticacion";
 
 export default function App() {
   const [specialty, setSpecialty] = useState<Specialty>("Urología");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [usuario, setUsuario] = useState<UsuarioAutenticado | null>(null);
+  const [verificandoSesion, setVerificandoSesion] = useState(true);
   const [section, setSection] = useState<Section>("Inicio");
   const [mobileNav, setMobileNav] = useState(false);
   const [patientsBySpecialty, setPatientsBySpecialty] = useState<Record<Specialty, Patient[]>>({ Urología: initialPatients, Reumatología: rheumPatients });
@@ -55,9 +58,33 @@ export default function App() {
   const [showDocumentUpload, setShowDocumentUpload] = useState(false);
   const [documentPatientId, setDocumentPatientId] = useState<number | undefined>(undefined);
 
-  const doctor = specialty === "Urología"
-    ? { name: "Dr. Martín López", role: "Especialista en Urología", initials: "ML", color: "blue" }
-    : { name: "Dra. Laura Méndez", role: "Especialista en Reumatología", initials: "LM", color: "violet" };
+  useEffect(() => {
+    let vigente = true;
+    obtenerSesion()
+      .then(({ usuario: usuarioActual }) => {
+        if (!vigente) return;
+        setUsuario(usuarioActual);
+        setSpecialty(usuarioActual.especialidad === "UROLOGIA" ? "Urología" : "Reumatología");
+        setIsAuthenticated(true);
+      })
+      .catch(() => {
+        if (vigente) {
+          setUsuario(null);
+          setIsAuthenticated(false);
+        }
+      })
+      .finally(() => {
+        if (vigente) setVerificandoSesion(false);
+      });
+    return () => { vigente = false; };
+  }, []);
+
+  const doctor = {
+    name: usuario ? `${usuario.nombre} ${usuario.apellido}` : "",
+    role: specialty === "Urología" ? "Especialista en Urología" : "Especialista en Reumatología",
+    initials: usuario ? `${usuario.nombre.charAt(0)}${usuario.apellido.charAt(0)}`.toUpperCase() : "",
+    color: specialty === "Urología" ? "blue" : "violet",
+  };
   const visiblePatients = useMemo(() => patients.filter(p =>
     `${p.dni} ${p.firstName} ${p.lastName}`.toLowerCase().includes(search.toLowerCase())
   ), [patients, search]);
@@ -126,16 +153,23 @@ export default function App() {
     notify("Cobertura agregada a la ficha del paciente.");
   };
 
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    setSelectedPatient(null);
-    setShowConsultation(false);
-    setActiveConsultation(null);
-    setShowDocumentUpload(false);
-    setShowAppointmentForm(false);
-    setShowPatientForm(false);
-    setSection("Inicio");
-    setMobileNav(false);
+  const handleLogout = async () => {
+    try {
+      await cerrarSesion();
+    } catch {
+      // La sesión local se limpia aunque el servidor no responda.
+    } finally {
+      setUsuario(null);
+      setIsAuthenticated(false);
+      setSelectedPatient(null);
+      setShowConsultation(false);
+      setActiveConsultation(null);
+      setShowDocumentUpload(false);
+      setShowAppointmentForm(false);
+      setShowPatientForm(false);
+      setSection("Inicio");
+      setMobileNav(false);
+    }
   };
 
   const addAppointment = () => {
@@ -146,9 +180,14 @@ export default function App() {
     setShowAppointmentForm(false); notify("Turno creado en estado Pendiente.");
   };
 
+  if (verificandoSesion) {
+    return <main className="login-screen"><section className="login-card"><div className="login-intro"><h1>Verificando sesión</h1><p>Estamos comprobando tu acceso profesional.</p></div></section></main>;
+  }
+
   if (!isAuthenticated) {
-    return <LoginPage onLogin={(selectedSpecialty) => {
-      setSpecialty(selectedSpecialty);
+    return <LoginPage onLogin={(usuarioAutenticado) => {
+      setUsuario(usuarioAutenticado);
+      setSpecialty(usuarioAutenticado.especialidad === "UROLOGIA" ? "Urología" : "Reumatología");
       setIsAuthenticated(true);
       setSection("Inicio");
     }} />;
