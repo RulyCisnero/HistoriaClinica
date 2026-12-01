@@ -83,10 +83,24 @@ export function mapearPaciente(paciente: PacienteApi): Patient {
 }
 
 export async function listarPacientes(busqueda = "", signal?: AbortSignal) {
-  const parametros = new URLSearchParams({ pagina: "1", limite: "100" });
-  if (busqueda.trim()) parametros.set("q", busqueda.trim());
-  const respuesta = await solicitarApi<RespuestaLista>(`/pacientes?${parametros.toString()}`, { signal });
-  return { pacientes: respuesta.datos.map(mapearPaciente), paginacion: respuesta.paginacion };
+  const limite = 100;
+  const consultarPagina = (pagina: number) => {
+    const parametros = new URLSearchParams({ pagina: String(pagina), limite: String(limite) });
+    if (busqueda.trim()) parametros.set("q", busqueda.trim());
+    return solicitarApi<RespuestaLista>(`/pacientes?${parametros.toString()}`, { signal });
+  };
+
+  const primera = await consultarPagina(1);
+  const datos = [...primera.datos];
+  for (let pagina = 2; pagina <= primera.paginacion.paginas; pagina += 1) {
+    const resultado = await consultarPagina(pagina);
+    datos.push(...resultado.datos);
+  }
+
+  return {
+    pacientes: datos.map(mapearPaciente),
+    paginacion: { ...primera.paginacion, paginas: primera.paginacion.paginas },
+  };
 }
 
 export async function obtenerPaciente(pacienteId: string) {
