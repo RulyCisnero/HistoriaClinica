@@ -1,6 +1,7 @@
 import {
   AccionAuditoria,
   EstadoConsulta,
+  EstadoTurno,
   Prisma,
   TipoConsulta,
 } from "@prisma/client";
@@ -82,10 +83,13 @@ export async function crearConsulta(
   if (datos.turnoId) {
     const turno = await baseDeDatos.turno.findFirst({
       where: { id: datos.turnoId, medicoId, pacienteId: datos.pacienteId },
-      select: { id: true },
+      select: { id: true, estado: true },
     });
     if (!turno) {
       throw new ErrorAplicacion("El turno no pertenece al paciente seleccionado.", 400, "TURNO_PACIENTE_INVALIDO");
+    }
+    if (![EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO, EstadoTurno.ATENDIDO].includes(turno.estado)) {
+      throw new ErrorAplicacion("No se puede iniciar una consulta desde un turno cancelado o ausente.", 409, "TURNO_NO_ATENDIBLE");
     }
   }
 
@@ -152,7 +156,7 @@ export async function crearConsulta(
     });
 
     return transaccion.consulta.findUniqueOrThrow({
-      where: { id: consulta.id },
+      where: { id: consultaId },
       include: { diagnosticos: true, urologia: true, reumatologia: true, rectificaciones: true },
     });
   });
@@ -228,8 +232,8 @@ export async function actualizarConsulta(
       throw new ErrorAplicacion("Una consulta finalizada no puede editarse. Registrá una rectificación.", 409, "CONSULTA_FINALIZADA");
     }
 
-    const consulta = await transaccion.consulta.update({
-      where: { id: consultaId, medicoId },
+    const resultadoActualizacion = await transaccion.consulta.updateMany({
+      where: { id: consultaId, medicoId, estado: EstadoConsulta.BORRADOR },
       data: {
         ...(datos.tipo !== undefined ? { tipo: datos.tipo } : {}),
         ...(datos.motivoConsulta !== undefined ? { motivoConsulta: datos.motivoConsulta } : {}),
@@ -240,6 +244,9 @@ export async function actualizarConsulta(
         ...(datos.observaciones !== undefined ? { observaciones: datos.observaciones } : {}),
       },
     });
+    if (resultadoActualizacion.count !== 1) {
+      throw new ErrorAplicacion("La consulta dejó de ser un borrador y no puede modificarse.", 409, "CONSULTA_FINALIZADA");
+    }
 
     if (datos.diagnosticos !== undefined) {
       await guardarDiagnosticos(transaccion, medicoId, consultaId, datos.diagnosticos);
@@ -275,9 +282,15 @@ export async function finalizarConsulta(medicoId: string, usuarioId: string, con
       throw new ErrorAplicacion("La consulta ya fue finalizada.", 409, "CONSULTA_YA_FINALIZADA");
     }
 
-    const finalizada = await transaccion.consulta.update({
-      where: { id: consultaId, medicoId },
+    const resultadoFinalizacion = await transaccion.consulta.updateMany({
+      where: { id: consultaId, medicoId, estado: EstadoConsulta.BORRADOR },
       data: { estado: EstadoConsulta.FINALIZADA, finalizadaEn: new Date() },
+    });
+    if (resultadoFinalizacion.count !== 1) {
+      throw new ErrorAplicacion("La consulta ya fue finalizada o modificada por otra operación.", 409, "CONSULTA_YA_FINALIZADA");
+    }
+    const finalizada = await transaccion.consulta.findFirstOrThrow({
+      where: { id: consultaId, medicoId },
     });
     await transaccion.auditoria.create({
       data: {
