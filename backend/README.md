@@ -42,6 +42,18 @@ npm run prisma:generar
 
 El servidor de desarrollo se inicia en `http://localhost:3000`.
 
+## Autenticación disponible
+
+Se incorporó una primera implementación de sesiones mediante cookie HttpOnly:
+
+- `POST /api/v1/autenticacion/iniciar-sesion`: recibe `email` y `clave`.
+- `GET /api/v1/autenticacion/yo`: devuelve el profesional asociado a la sesión vigente.
+- `POST /api/v1/autenticacion/cerrar-sesion`: revoca la sesión y limpia la cookie.
+
+Las contraseñas se verifican con hashes scrypt y las sesiones se almacenan mediante el hash SHA-256 del token. No existe registro público de usuarios.
+
+Esta implementación todavía requiere pruebas de integración, limitación persistente de intentos, provisión segura de las dos cuentas iniciales, auditoría completa y revisión de configuración de producción. No utilizar con datos reales.
+
 ## Comprobación inicial
 
 `GET /api/v1/salud`
@@ -83,6 +95,6 @@ Consultar **[DOCUMENTACION.md](./DOCUMENTACION.md)** para conocer la arquitectur
 
 ## Estado de esta entrega
 
-Esta primera base incluye configuración del servidor, validación del entorno, cliente Prisma y comprobación de conectividad. Los módulos clínicos, la autenticación y las migraciones de dominio se incorporarán en etapas posteriores.
+Esta base incluye configuración del servidor, validación del entorno, cliente Prisma, comprobación de conectividad y una primera implementación del módulo de autenticación. Los módulos clínicos y las migraciones de dominio se incorporarán en etapas posteriores.
 
 **No utilizar con información real de pacientes.** Antes de producción se deberán completar y auditar autenticación, autorización, aislamiento entre profesionales, almacenamiento privado, auditoría, copias de seguridad y controles legales aplicables.
