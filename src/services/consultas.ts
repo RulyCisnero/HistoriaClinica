@@ -73,8 +73,8 @@ function datosConsulta(consulta: Partial<Consultation>) {
 }
 
 export async function listarConsultasPaciente(pacienteId: string) {
-  const respuesta = await solicitarApi<ConsultaApi[]>(`/consultas/paciente/${pacienteId}?incluirBorradores=true`);
-  return respuesta.map(mapearConsulta);
+  const respuesta = await solicitarApi<{ consultas: ConsultaApi[] }>(`/consultas/paciente/${pacienteId}?incluirBorradores=true`);
+  return respuesta.consultas.map(mapearConsulta);
 }
 
 export async function obtenerConsulta(consultaId: string) {
