@@ -20,6 +20,17 @@ test("acepta un rango horario válido", () => {
   );
 });
 
+test("rechaza franjas que no permiten un turno completo de 30 minutos", () => {
+  assert.equal(
+    esquemaCrearHorario.safeParse({
+      diaSemana: "LUNES",
+      horaInicio: "09:00",
+      horaFin: "09:15",
+    }).success,
+    false,
+  );
+});
+
 test("rechaza rangos horarios invertidos", () => {
   assert.equal(
     esquemaCrearHorario.safeParse({
