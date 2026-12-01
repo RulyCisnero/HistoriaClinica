@@ -53,11 +53,13 @@ export async function subirDocumento(datos: {
   categoria: ClinicalDocumentCategory;
   descripcion: string;
   archivo: File;
+  consultaId?: string;
 }) {
   const formulario = new FormData();
   formulario.set("archivo", datos.archivo);
   formulario.set("categoria", categoriasApi[datos.categoria]);
   if (datos.descripcion.trim()) formulario.set("descripcion", datos.descripcion.trim());
+  if (datos.consultaId) formulario.set("consultaId", datos.consultaId);
   const respuesta = await solicitarApi<{ documento: DocumentoApi }>(
     `/documentos/paciente/${datos.pacienteId}`,
     { method: "POST", body: formulario },
