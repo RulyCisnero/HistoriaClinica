@@ -2,6 +2,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { Appointment, AppointmentStatus, Identificador, Patient } from "../../types";
 import { today } from "../../data/mockData";
 import { diasEntre, rangoAgenda } from "../../utils/fechas";
+import type { DiaSemana, HorarioMedico } from "../../services/agenda";
 import { fullName, formatDate, patientById } from "../../utils/formatters";
 import { PageTitle } from "../../components/shared/PageTitle";
 import { StatusPill } from "../../components/shared/StatusPill";
@@ -9,6 +10,7 @@ import { EmptyState } from "../../components/shared/EmptyState";
 export function AgendaPage({
   appointments,
   patients,
+  horarios,
   date,
   setDate,
   view,
@@ -21,6 +23,7 @@ export function AgendaPage({
 }: {
   appointments: Appointment[];
   patients: Patient[];
+  horarios: HorarioMedico[];
   date: string;
   setDate: (s: string) => void;
   view: "Día" | "Semana" | "Mes";
@@ -34,6 +37,20 @@ export function AgendaPage({
   const rango = rangoAgenda(date, view);
   const dias = diasEntre(rango.desde, rango.hasta);
   const espaciosMes = (new Date(rango.desde + "T12:00:00Z").getUTCDay() + 6) % 7;
+  const diasSemana: Record<number, DiaSemana> = { 0: "DOMINGO", 1: "LUNES", 2: "MARTES", 3: "MIERCOLES", 4: "JUEVES", 5: "VIERNES", 6: "SABADO" };
+  const diaActual = diasSemana[new Date(date + "T12:00:00Z").getUTCDay()];
+  const franjasDelDia = horarios.filter(horario => horario.diaSemana === diaActual && horario.activo);
+  const horariosDelDia = franjasDelDia.flatMap(franja => {
+    const [horaInicio, minutoInicio] = franja.horaInicio.split(":").map(Number);
+    const [horaFin, minutoFin] = franja.horaFin.split(":").map(Number);
+    const inicio = horaInicio * 60 + minutoInicio;
+    const fin = horaFin * 60 + minutoFin;
+    const slots: string[] = [];
+    for (let minuto = inicio; minuto + 30 <= fin; minuto += 30) {
+      slots.push(`${String(Math.floor(minuto / 60)).padStart(2, "0")}:${String(minuto % 60).padStart(2, "0")}`);
+    }
+    return slots;
+  });
   const shift = (n: number) => {
     const d = new Date(date + "T12:00:00");
     if (view === "Mes") {
@@ -92,9 +109,9 @@ export function AgendaPage({
         </div>
         {view === "Día" ? (
           <div className="day-agenda">
-            {Array.from({ length: 12 }, (_, i) =>
-              `${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 === 0 ? "00" : "30"}`,
-            ).map(t => (
+            {franjasDelDia.length === 0 ? (
+              <EmptyState icon={CalendarDays} title="Sin horario configurado" text="Configurá las franjas de atención de este día desde Configuración para habilitar reservas."/>
+            ) : horariosDelDia.map(t => (
               <div className="day-slot" key={t}>
                 <span>{t}</span>
                 <div>
@@ -105,7 +122,6 @@ export function AgendaPage({
                 </div>
               </div>
             ))}
-            {appointments.length === 0 && <EmptyState icon={CalendarDays} title="No hay turnos para este día" text="Probá otra fecha o agregá un turno dentro de tus horarios configurados."/>}
           </div>
         ) : view === "Semana" ? (
           <div className="week-agenda-grid">
