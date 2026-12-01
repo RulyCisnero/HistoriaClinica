@@ -379,35 +379,72 @@ export async function finalizarCobertura(
   usuarioId: string,
 ) {
   await exigirPaciente(medicoId, pacienteId);
-  const cobertura = await baseDeDatos.coberturaMedica.findFirst({
-    where: { id: coberturaId, pacienteId, medicoId, activa: true },
-  });
-  if (!cobertura) {
-    throw new ErrorAplicacion("No se encontró una cobertura activa para finalizar.", 404, "COBERTURA_NO_ENCONTRADA");
-  }
-
   const vigenteHasta = fechaDesdeTexto(vigenteHastaTexto)!;
-  if (vigenteHasta < cobertura.vigenteDesde) {
-    throw new ErrorAplicacion("La fecha de finalización no puede ser anterior al inicio de vigencia.", 400, "FECHA_COBERTURA_INVALIDA");
+
+  try {
+    return await baseDeDatos.$transaction(async (transaccion) => {
+      const cobertura = await transaccion.coberturaMedica.findFirst({
+        where: { id: coberturaId, pacienteId, medicoId, activa: true },
+      });
+
+      if (!cobertura) {
+        throw new ErrorAplicacion(
+          "No se encontró una cobertura activa para finalizar.",
+          404,
+          "COBERTURA_NO_ENCONTRADA",
+        );
+      }
+
+      if (vigenteHasta < cobertura.vigenteDesde) {
+        throw new ErrorAplicacion(
+          "La fecha de finalización no puede ser anterior al inicio de vigencia.",
+          400,
+          "FECHA_COBERTURA_INVALIDA",
+        );
+      }
+
+      const resultado = await transaccion.coberturaMedica.updateMany({
+        where: { id: coberturaId, pacienteId, medicoId, activa: true },
+        data: { activa: false, vigenteHasta },
+      });
+
+      if (resultado.count !== 1) {
+        throw new ErrorAplicacion(
+          "La cobertura ya fue modificada. Actualizá la ficha e intentá nuevamente.",
+          409,
+          "COBERTURA_MODIFICADA",
+        );
+      }
+
+      await transaccion.auditoria.create({
+        data: {
+          medicoId,
+          usuarioId,
+          entidad: "COBERTURA_MEDICA",
+          registroId: coberturaId,
+          accion: AccionAuditoria.ACTUALIZAR,
+          datosAnteriores: { activa: true },
+          datosNuevos: { activa: false, vigenteHasta: vigenteHastaTexto },
+        },
+      });
+
+      return transaccion.coberturaMedica.findUniqueOrThrow({
+        where: { id: coberturaId },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2034"
+    ) {
+      throw new ErrorAplicacion(
+        "La cobertura cambió mientras se procesaba la operación. Volvé a intentarlo.",
+        409,
+        "CONFLICTO_COBERTURA",
+      );
+    }
+    throw error;
   }
-
-  return baseDeDatos.$transaction(async (transaccion) => {
-    const actualizada = await transaccion.coberturaMedica.update({
-      where: { id: coberturaId },
-      data: { activa: false, vigenteHasta },
-    });
-    await transaccion.auditoria.create({
-      data: {
-        medicoId,
-        usuarioId,
-        entidad: "COBERTURA_MEDICA",
-        registroId: coberturaId,
-        accion: AccionAuditoria.ACTUALIZAR,
-        datosAnteriores: { activa: true },
-        datosNuevos: { activa: false, vigenteHasta: vigenteHastaTexto },
-      },
-    });
-    return actualizada;
-  });
 }
-
