@@ -240,17 +240,23 @@ export default function App() {
     const patient = patients.find(p => p.id === patientId);
     if (!patient) { notify("No se encontró el paciente seleccionado."); return; }
     try {
-      const historial = await listarConsultasPaciente(String(patient.id));
+      const pacienteCompleto = typeof patient.id === "string"
+        ? await obtenerPaciente(patient.id)
+        : patient;
+      setPatientsBySpecialty(current => ({
+        ...current,
+        [specialty]: current[specialty].map(item => item.id === pacienteCompleto.id ? pacienteCompleto : item),
+      }));
+      const historial = await listarConsultasPaciente(String(pacienteCompleto.id));
+      const coberturaActiva = pacienteCompleto.insuranceCoverages?.find(c => c.status === "Activa");
       const consulta = await crearConsultaApi(
-        String(patient.id),
-        patient.insuranceCoverages?.find(c => c.status === "Activa")?.id
-          ? String(patient.insuranceCoverages.find(c => c.status === "Activa")!.id)
-          : undefined,
+        String(pacienteCompleto.id),
+        coberturaActiva ? String(coberturaActiva.id) : undefined,
         appointmentId ? String(appointmentId) : undefined,
       );
       setConsultationsBySpecialty(current => ({
         ...current,
-        [specialty]: [...historial.filter(item => item.id !== consulta.id), consulta, ...current[specialty].filter(item => item.patientId !== patient.id)],
+        [specialty]: [...historial.filter(item => item.id !== consulta.id), consulta, ...current[specialty].filter(item => item.patientId !== pacienteCompleto.id)],
       }));
       setActiveConsultation(consulta);
       setShowConsultation(true);
