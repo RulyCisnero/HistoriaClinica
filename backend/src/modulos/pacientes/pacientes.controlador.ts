@@ -33,7 +33,7 @@ function obtenerId(valor: string): string {
 export async function listar(solicitud: Request, respuesta: Response) {
   const identidad = obtenerIdentidad(solicitud);
   const filtros = validar(esquemaListarPacientes.safeParse(solicitud.query));
-  respuesta.status(200).json(await servicio.listarPacientes(identidad.medicoId, filtros));
+  respuesta.status(200).json(await servicio.listarPacientes(identidad.medicoId, identidad.usuarioId, filtros));
 }
 
 export async function obtener(solicitud: Request, respuesta: Response) {
