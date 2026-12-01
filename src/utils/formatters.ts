@@ -1,4 +1,4 @@
-import type { Patient } from "../types";
+import type { Identificador, Patient } from "../types";
 export const initials = (p: Patient) => `${p.firstName[0]}${p.lastName[0]}`;
 export const fullName = (p: Patient) => `${p.firstName} ${p.lastName}`;
 export const formatDate = (value: string) =>
@@ -7,4 +7,4 @@ export const formatDate = (value: string) =>
     month: "short",
     year: "numeric",
   });
-export const patientById = (patients: Patient[], id: number) => patients.find((p) => p.id === id)!;
+export const patientById = (patients: Patient[], id: Identificador) => patients.find((p) => p.id === id)!;
