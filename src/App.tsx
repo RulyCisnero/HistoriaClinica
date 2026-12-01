@@ -1,6 +1,7 @@
 import { CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronRight, Eye, HeartPulse, LockKeyhole, Menu, Plus, Save, ShieldCheck, X, AlertCircle, Bell } from "lucide-react";
 import type { Appointment, AppointmentStatus, ClinicalDocument, ClinicalDocumentCategory, Consultation, Identificador, Patient, Section, Specialty } from "./types";
-import { today } from "./data/mockData";
+import { fechaActualArgentina, fechaHoraArgentina } from "./utils/fechas";
+const today = fechaActualArgentina();
 import { fullName, formatDate, patientById } from "./utils/formatters";
 import { navItems } from "./data/navigation";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
@@ -188,7 +189,7 @@ export default function App() {
     if (!patient) { notify("No se encontró el paciente seleccionado."); return; }
     const existing = consultations.find(c => c.patientId === patientId && c.status === "Borrador");
     setActiveConsultation(existing ?? {
-      id: Date.now(), patientId, date: today, time: new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }),
+      id: Date.now(), patientId, date: today, time: fechaHoraArgentina().split(" ").slice(-1)[0] ?? "",
       type: consultations.some(c => c.patientId === patientId && c.status === "Finalizada") ? "Seguimiento" : "Primera consulta",
       status: "Borrador", reason: "", symptoms: "", exam: "", studies: "", diagnosis: "", plan: "", notes: "",
       coverage: patient.insuranceCoverages?.find(c => c.status === "Activa") ?? null,
