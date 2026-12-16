@@ -1,4 +1,4 @@
-const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || "";
+const URL_API = import.meta.env.DEV\n  ? ""\n  : (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || "";
 
 type RespuestaError = { error?: { mensaje?: string; codigo?: string }; message?: string };
 
