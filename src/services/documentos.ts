@@ -1,4 +1,4 @@
-import { solicitarApi } from "./api";
+import { solicitarApi, solicitarArchivoApi } from "./api";
 import type { ClinicalDocument, ClinicalDocumentCategory } from "../types";
 
 type DocumentoApi = {
@@ -60,6 +60,7 @@ export async function subirDocumento(datos: {
   formulario.set("categoria", categoriasApi[datos.categoria]);
   if (datos.descripcion.trim()) formulario.set("descripcion", datos.descripcion.trim());
   if (datos.consultaId) formulario.set("consultaId", datos.consultaId);
+
   const respuesta = await solicitarApi<{ documento: DocumentoApi }>(
     `/documentos/paciente/${datos.pacienteId}`,
     { method: "POST", body: formulario },
@@ -68,17 +69,15 @@ export async function subirDocumento(datos: {
 }
 
 export async function descargarDocumento(documentoId: string) {
-  const base = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || "http://localhost:3000";
-  const respuesta = await fetch(`${base}/api/v1/documentos/${documentoId}/archivo`, { credentials: "include" });
-  if (!respuesta.ok) {
-    const cuerpo = await respuesta.json().catch(() => null) as { error?: { mensaje?: string } } | null;
-    throw new Error(cuerpo?.error?.mensaje || "No se pudo descargar el documento.");
-  }
+  const respuesta = await solicitarArchivoApi(`/documentos/${documentoId}/archivo`);
   const archivo = await respuesta.blob();
   const url = URL.createObjectURL(archivo);
   const disposicion = respuesta.headers.get("Content-Disposition") ?? "";
   const nombreCodificado = disposicion.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-  const nombre = nombreCodificado ? decodeURIComponent(nombreCodificado) : "documento-clinico";
+  const nombre = nombreCodificado
+    ? decodeURIComponent(nombreCodificado)
+    : "documento-clinico";
+
   const enlace = document.createElement("a");
   enlace.href = url;
   enlace.download = nombre;
