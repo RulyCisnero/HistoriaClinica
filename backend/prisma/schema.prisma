@@ -379,7 +379,7 @@ model Consulta {
   // a una consulta del mismo médico y del mismo paciente.
   @@unique([id, medicoId])
   @@unique([id, medicoId, pacienteId])
-  @@unique([turnoId, medicoId])
+  @@unique([turnoId, medicoId, pacienteId])
   @@index([medicoId, pacienteId, fechaHora])
   @@index([medicoId, estado, fechaHora])
   @@map("consultas")
