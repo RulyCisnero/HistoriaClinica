@@ -45,8 +45,8 @@ async function ejecutar(): Promise<void> {
   await prisma.$transaction(async (transaccion) => {
     const medicoUrologia = await transaccion.medico.create({
       data: {
-        nombre: "Martín",
-        apellido: "López",
+        nombre: "Jonathan",
+        apellido: "Reyes",
         especialidad: Especialidad.UROLOGIA,
       },
     });
@@ -61,8 +61,8 @@ async function ejecutar(): Promise<void> {
 
     const medicoReumatologia = await transaccion.medico.create({
       data: {
-        nombre: "Laura",
-        apellido: "Méndez",
+        nombre: "Lia",
+        apellido: "Igno",
         especialidad: Especialidad.REUMATOLOGIA,
       },
     });
