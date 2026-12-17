@@ -22,7 +22,7 @@ Esta aplicación todavía está en desarrollo. No cargar información clínica r
 | Zod | Validación de configuración y datos de entrada |
 | Helmet | Cabeceras HTTP de seguridad |
 | CORS | Control de orígenes habilitados |
-| Supabase Storage (previsto) | Archivos privados PDF e imágenes |
+| Almacenamiento de archivos | Directorio local privado en desarrollo; proveedor persistente pendiente para producción |
 
 No utilizaremos microservicios. La solución será un monolito modular: una API desplegable, con módulos y responsabilidades separados.
 
