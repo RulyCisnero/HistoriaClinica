@@ -88,8 +88,16 @@ export async function crearConsulta(
     if (!turno) {
       throw new ErrorAplicacion("El turno no pertenece al paciente seleccionado.", 400, "TURNO_PACIENTE_INVALIDO");
     }
-    if (![EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO, EstadoTurno.ATENDIDO].includes(turno.estado)) {
-      throw new ErrorAplicacion("No se puede iniciar una consulta desde un turno cancelado o ausente.", 409, "TURNO_NO_ATENDIBLE");
+    if (
+      turno.estado !== EstadoTurno.PENDIENTE &&
+      turno.estado !== EstadoTurno.CONFIRMADO &&
+      turno.estado !== EstadoTurno.ATENDIDO
+    ) {
+      throw new ErrorAplicacion(
+        "No se puede iniciar una consulta desde un turno cancelado o ausente.",
+        409,
+        "TURNO_NO_ATENDIBLE",
+      );
     }
   }
 
@@ -112,9 +120,9 @@ export async function crearConsulta(
 
     const cobertura = datos.coberturaId
       ? await transaccion.coberturaMedica.findFirst({
-          where: { id: datos.coberturaId, medicoId, pacienteId: datos.pacienteId, activa: true, vigenteDesde: { lte: new Date() } },
-          select: { prestador: true, plan: true, numeroAfiliado: true },
-        })
+        where: { id: datos.coberturaId, medicoId, pacienteId: datos.pacienteId, activa: true, vigenteDesde: { lte: new Date() } },
+        select: { prestador: true, plan: true, numeroAfiliado: true },
+      })
       : null;
 
     const consulta = await transaccion.consulta.create({
@@ -133,10 +141,10 @@ export async function crearConsulta(
         ...(datos.observaciones !== undefined ? { observaciones: datos.observaciones } : {}),
         ...(cobertura
           ? {
-              coberturaPrestador: cobertura.prestador,
-              coberturaPlan: cobertura.plan,
-              coberturaNumeroAfiliado: cobertura.numeroAfiliado,
-            }
+            coberturaPrestador: cobertura.prestador,
+            coberturaPlan: cobertura.plan,
+            coberturaNumeroAfiliado: cobertura.numeroAfiliado,
+          }
           : {}),
       },
     });
@@ -234,15 +242,15 @@ export async function actualizarConsulta(
 
     const coberturaSeleccionada = datos.coberturaId && datos.coberturaId !== anterior.coberturaId
       ? await transaccion.coberturaMedica.findFirst({
-          where: {
-            id: datos.coberturaId,
-            medicoId,
-            pacienteId: anterior.pacienteId,
-            activa: true,
-            vigenteDesde: { lte: new Date() },
-          },
-          select: { id: true, prestador: true, plan: true, numeroAfiliado: true },
-        })
+        where: {
+          id: datos.coberturaId,
+          medicoId,
+          pacienteId: anterior.pacienteId,
+          activa: true,
+          vigenteDesde: { lte: new Date() },
+        },
+        select: { id: true, prestador: true, plan: true, numeroAfiliado: true },
+      })
       : null;
     if (datos.coberturaId && datos.coberturaId !== anterior.coberturaId && !coberturaSeleccionada) {
       throw new ErrorAplicacion("La cobertura seleccionada no está vigente o no pertenece al paciente.", 409, "COBERTURA_NO_VIGENTE");
