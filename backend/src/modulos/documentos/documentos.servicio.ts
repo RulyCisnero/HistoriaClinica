@@ -54,29 +54,31 @@ export async function subirDocumento(
 
   try {
     await validarContenidoArchivo(archivo.path, archivo.mimetype);
-    const paciente = await baseDeDatos.paciente.findFirst({
-      where: { id: pacienteId, medicoId, estado: "ACTIVO" },
-      select: { id: true },
-    });
-    if (!paciente) {
-      throw new ErrorAplicacion("No se encontró un paciente activo en tu registro.", 404, "PACIENTE_NO_ENCONTRADO");
-    }
-
-    if (datos.consultaId) {
-      const consulta = await baseDeDatos.consulta.findFirst({
-        where: { id: datos.consultaId, medicoId, pacienteId },
-        select: { id: true },
-      });
-      if (!consulta) {
-        throw new ErrorAplicacion("La consulta no pertenece al paciente seleccionado.", 400, "CONSULTA_PACIENTE_INVALIDA");
-      }
-    }
-
     const nombreArchivo = archivo.originalname
       .replace(/[\/\u0000-\u001f\u007f]/g, "_")
       .trim()
       .slice(0, 255) || "documento";
     const documento = await baseDeDatos.$transaction(async (transaccion) => {
+      // Revalidar dentro de la misma transacción evita una ventana TOCTOU
+      // entre la comprobación de pertenencia/estado y el alta del documento.
+      const paciente = await transaccion.paciente.findFirst({
+        where: { id: pacienteId, medicoId, estado: "ACTIVO" },
+        select: { id: true },
+      });
+      if (!paciente) {
+        throw new ErrorAplicacion("No se encontró un paciente activo en tu registro.", 404, "PACIENTE_NO_ENCONTRADO");
+      }
+
+      if (datos.consultaId) {
+        const consulta = await transaccion.consulta.findFirst({
+          where: { id: datos.consultaId, medicoId, pacienteId },
+          select: { id: true },
+        });
+        if (!consulta) {
+          throw new ErrorAplicacion("La consulta no pertenece al paciente seleccionado.", 400, "CONSULTA_PACIENTE_INVALIDA");
+        }
+      }
+
       const creado = await transaccion.documentoClinico.create({
         data: {
           medicoId,
