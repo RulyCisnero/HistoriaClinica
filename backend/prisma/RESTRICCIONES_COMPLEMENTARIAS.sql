@@ -48,7 +48,7 @@ ALTER TABLE "horarios_medicos"
   ADD CONSTRAINT "horarios_activos_sin_superposicion"
   EXCLUDE USING gist (
     "medico_id" WITH =,
-    "dia_semana" WITH =,
+    ("dia_semana"::text) WITH =,
     tsrange(
       TIMESTAMP '2000-01-01' + ("hora_inicio" - TIME '00:00'),
       TIMESTAMP '2000-01-01' + ("hora_fin" - TIME '00:00'),
