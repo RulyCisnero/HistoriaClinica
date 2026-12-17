@@ -119,3 +119,23 @@ CREATE TRIGGER "consultas_reumatologia_validar_especialidad"
   BEFORE INSERT OR UPDATE OF "consulta_id", "medico_id"
   ON "consultas_reumatologia"
   FOR EACH ROW EXECUTE FUNCTION "validar_especialidad_extension_clinica"();
+
+-- Consistencia entre el estado de la consulta y su fecha de finalización.
+ALTER TABLE "consultas"
+  ADD CONSTRAINT "consultas_estado_finalizacion_consistente"
+  CHECK (
+    ("estado" = 'BORRADOR'::"estado_consulta" AND "finalizada_en" IS NULL)
+    OR
+    ("estado" = 'FINALIZADA'::"estado_consulta" AND "finalizada_en" IS NOT NULL)
+  );
+
+-- Un evento de auditoría asociado a un usuario también debe identificar
+-- al médico al que pertenece ese usuario (la FK compuesta valida la pertenencia).
+ALTER TABLE "auditoria"
+  ADD CONSTRAINT "auditoria_usuario_requiere_medico"
+  CHECK ("usuario_id" IS NULL OR "medico_id" IS NOT NULL);
+
+-- El límite de almacenamiento de la API es 15 MiB; la base también lo garantiza.
+ALTER TABLE "documentos_clinicos"
+  ADD CONSTRAINT "documentos_tamanio_valido"
+  CHECK ("tamanio_bytes" BETWEEN 1 AND 15728640);
