@@ -4,6 +4,7 @@ import {
 } from "@prisma/client";
 import { baseDeDatos } from "../../configuracion/baseDeDatos.js";
 import { ErrorAplicacion } from "../../compartido/errores/errorAplicacion.js";
+import { normalizarDniBusqueda } from "./pacientes.normalizacion.js";
 import type {
   DatosActualizarAntecedente,
   DatosActualizarPaciente,
@@ -46,7 +47,7 @@ export async function listarPacientes(
   filtros: FiltrosPacientes,
 ) {
   const termino = filtros.q?.trim();
-  const dni = termino ? termino.replace(/[.\\s-]/g, "") : "";
+  const dni = termino ? normalizarDniBusqueda(termino) : "";
   const where: Prisma.PacienteWhereInput = {
     medicoId,
     ...(filtros.estado ? { estado: filtros.estado } : {}),
@@ -283,9 +284,19 @@ export async function actualizarAntecedente(
   };
 
   return baseDeDatos.$transaction(async (transaccion) => {
-    const antecedente = await transaccion.antecedente.update({
-      where: { id: antecedenteId },
+    const resultadoActualizacion = await transaccion.antecedente.updateMany({
+      where: { id: antecedenteId, pacienteId, medicoId },
       data: cambios,
+    });
+    if (resultadoActualizacion.count !== 1) {
+      throw new ErrorAplicacion(
+        "El antecedente dejó de pertenecer al paciente o fue modificado. Actualizá la ficha e intentá nuevamente.",
+        409,
+        "ANTECEDENTE_MODIFICADO",
+      );
+    }
+    const antecedente = await transaccion.antecedente.findFirstOrThrow({
+      where: { id: antecedenteId, pacienteId, medicoId },
     });
     await transaccion.auditoria.create({
       data: {

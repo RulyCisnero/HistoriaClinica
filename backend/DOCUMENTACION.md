@@ -105,7 +105,7 @@ El archivo `.env` está excluido de Git. El archivo `.env.example` contiene úni
 | Variable | Descripción |
 |---|---|
 | `NODE_ENV` | Entorno: development, test o production |
-| `PUERTO` | Puerto HTTP local; por defecto 3000 |
+| `PUERTO` | Puerto HTTP; por defecto 3000. En el entorno local de este proyecto se utiliza 5100. |
 | `DATABASE_URL` | Cadena de conexión PostgreSQL |
 | `ORIGEN_FRONTEND` | Origen permitido para solicitudes del frontend |
 
@@ -142,7 +142,7 @@ Sus tres piezas principales son:
 
 ### 6.2 El archivo schema.prisma
 
-Es la definición de nuestro modelo de datos. Actualmente contiene la configuración de Prisma y los modelos de identidad, pacientes, antecedentes y coberturas. Los siguientes módulos se incorporarán de forma incremental.
+Es la definición de nuestro modelo de datos. Actualmente contiene los modelos de identidad y acceso, pacientes, antecedentes, coberturas, agenda, consultas clínicas, documentos y auditoría. Las restricciones SQL complementarias están documentadas en `prisma/RESTRICCIONES_COMPLEMENTARIAS.sql` y se integrarán en la migración inicial.
 
 Ejemplo simplificado de la estructura de un modelo (solo ilustrativo; el esquema real ya contiene modelos completos):
 
@@ -302,11 +302,13 @@ Endpoint inicial:
 GET /api/v1/salud
 ```
 
-URL local:
+URL local (configuración actual):
 
 ```text
-http://localhost:3000/api/v1/salud
+http://localhost:5100/api/v1/salud
 ```
+
+El puerto se puede cambiar mediante `PUERTO`; si no se define, el backend utiliza 3000.
 
 La respuesta HTTP 200 indica que la API está activa y que la consulta simple a PostgreSQL respondió. HTTP 503 indica que la API está activa pero no pudo comprobar la conexión a la base.
 
@@ -332,11 +334,11 @@ La separación no se resolverá ocultando pantallas en React. Se aplicará en se
 
 La autenticación prevista utilizará sesiones administradas por el backend y cookies seguras HttpOnly. Antes de producción también deberán completarse protección CSRF, configuración de CORS y dominios, expiración y revocación de sesiones, rate limiting, auditoría y pruebas de acceso cruzado.
 
-Los documentos se almacenarán en un servicio privado. El backend comprobará permisos antes de autorizar su descarga.
+Los documentos se almacenarán en un servicio privado. El backend comprobará permisos antes de autorizar su descarga. El almacenamiento actual es local y privado; aún debe definirse e implementarse un proveedor persistente para despliegues, porque el disco local de muchos hostings es efímero. Supabase Storage no debe considerarse implementado.
 
 ## 10. Modelo de datos: identidad y acceso
 
-El esquema Prisma contiene actualmente el bloque de identidad y acceso, más el bloque de pacientes, antecedentes y coberturas médicas:
+El esquema Prisma contiene actualmente identidad y acceso, pacientes, antecedentes, coberturas, agenda, consultas, documentos y auditoría:
 
 ### `Medico`
 
@@ -380,7 +382,7 @@ Al cerrar sesión, el backend revocará la sesión y limpiará la cookie. La val
 - Los identificadores son UUID y los nombres físicos de tablas/columnas se mantienen en español mediante `@@map` y `@map`.
 - Las fechas de auditoría y sesión se guardan como instantes con zona horaria (`Timestamptz`). La interfaz las presentará en la zona `America/Argentina/Buenos_Aires`.
 - Las restricciones de unicidad de email son sensibles a mayúsculas en PostgreSQL con esta definición. Por eso el servicio debe normalizar el email antes de persistirlo; si se necesitara imponerlo también a nivel SQL, se agregaría un índice único sobre `lower(email)` mediante una migración SQL.
-- Este bloque todavía no implementa autenticación, cookies, hashing ni endpoints: define únicamente la estructura persistente.
+- La estructura persistente se complementa con autenticación, sesiones, hashing y endpoints implementados en los módulos correspondientes.
 - El aislamiento por profesional se aplica en estas relaciones mediante una clave foránea compuesta desde antecedentes y coberturas hacia el par paciente/médico. Todavía faltan las entidades de agenda, consultas, documentos y auditoría. No se debe considerar terminada la seguridad por tener estas entidades.
 
 

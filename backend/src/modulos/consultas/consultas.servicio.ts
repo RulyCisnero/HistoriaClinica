@@ -88,14 +88,19 @@ export async function crearConsulta(
     if (!turno) {
       throw new ErrorAplicacion("El turno no pertenece al paciente seleccionado.", 400, "TURNO_PACIENTE_INVALIDO");
     }
-    if (![EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO, EstadoTurno.ATENDIDO].includes(turno.estado)) {
+    if (
+      turno.estado !== EstadoTurno.PENDIENTE &&
+      turno.estado !== EstadoTurno.CONFIRMADO &&
+      turno.estado !== EstadoTurno.ATENDIDO
+    ) {
       throw new ErrorAplicacion("No se puede iniciar una consulta desde un turno cancelado o ausente.", 409, "TURNO_NO_ATENDIBLE");
     }
   }
 
   if (datos.coberturaId) {
     const cobertura = await baseDeDatos.coberturaMedica.findFirst({
-      where: { id: datos.coberturaId, medicoId, pacienteId: datos.pacienteId, activa: true, vigenteDesde: { lte: new Date() } },
+      where: { id: datos.coberturaId, medicoId, pacienteId: datos.pacienteId, activa: true, vigenteDesde: { lte: new Date() },
+        OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: new Date() } }] },
       select: { id: true, prestador: true, plan: true, numeroAfiliado: true },
     });
     if (!cobertura) {
@@ -112,7 +117,8 @@ export async function crearConsulta(
 
     const cobertura = datos.coberturaId
       ? await transaccion.coberturaMedica.findFirst({
-          where: { id: datos.coberturaId, medicoId, pacienteId: datos.pacienteId, activa: true, vigenteDesde: { lte: new Date() } },
+          where: { id: datos.coberturaId, medicoId, pacienteId: datos.pacienteId, activa: true, vigenteDesde: { lte: new Date() },
+        OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: new Date() } }] },
           select: { prestador: true, plan: true, numeroAfiliado: true },
         })
       : null;
@@ -240,6 +246,7 @@ export async function actualizarConsulta(
             pacienteId: anterior.pacienteId,
             activa: true,
             vigenteDesde: { lte: new Date() },
+            OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: new Date() } }],
           },
           select: { id: true, prestador: true, plan: true, numeroAfiliado: true },
         })
