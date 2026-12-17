@@ -16,6 +16,7 @@
     "prisma:generar": "prisma generate",
     "prisma:validar": "prisma validate",
     "prisma:migrar": "prisma migrate dev",
+    "prisma:preparar-migracion": "tsx scripts/preparar-migracion-inicial.ts",
     "usuarios:iniciales": "tsx scripts/crear-usuarios-iniciales.ts",
     "typecheck:inicializacion": "tsc --noEmit -p tsconfig.scripts.json",
     "test:pacientes": "tsx --test tests/pacientes.normalizacion.test.ts tests/pacientes.esquemas.test.ts",

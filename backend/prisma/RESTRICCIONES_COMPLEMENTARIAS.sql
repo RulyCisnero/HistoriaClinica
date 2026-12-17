@@ -1,7 +1,6 @@
 -- Restricciones PostgreSQL complementarias para la migración inicial.
 -- NO ejecutar este archivo por separado ni sobre una base ya creada.
--- Integrar su contenido en el SQL de la migración inicial después de generar
--- las tablas base con Prisma Migrate.
+-- Integrar su contenido al final del SQL base generado por Prisma Migrate.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
@@ -129,8 +128,7 @@ ALTER TABLE "consultas"
     ("estado" = 'FINALIZADA'::"estado_consulta" AND "finalizada_en" IS NOT NULL)
   );
 
--- Un evento de auditoría asociado a un usuario también debe identificar
--- al médico al que pertenece ese usuario (la FK compuesta valida la pertenencia).
+-- Un evento asociado a un usuario también debe identificar al médico de ese usuario.
 ALTER TABLE "auditoria"
   ADD CONSTRAINT "auditoria_usuario_requiere_medico"
   CHECK ("usuario_id" IS NULL OR "medico_id" IS NOT NULL);
@@ -139,3 +137,143 @@ ALTER TABLE "auditoria"
 ALTER TABLE "documentos_clinicos"
   ADD CONSTRAINT "documentos_tamanio_valido"
   CHECK ("tamanio_bytes" BETWEEN 1 AND 15728640);
+
+-- Una consulta finalizada es inmutable. La única transición permitida es
+-- BORRADOR -> FINALIZADA, sin modificar ningún dato clínico en esa operación.
+CREATE OR REPLACE FUNCTION "proteger_consulta_finalizada"()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Las consultas clínicas no se eliminan; utilizá una rectificación si corresponde';
+  END IF;
+
+  IF OLD."estado" = 'FINALIZADA'::"estado_consulta" THEN
+    RAISE EXCEPTION 'Una consulta finalizada es inmutable';
+  END IF;
+
+  IF NEW."estado" = 'FINALIZADA'::"estado_consulta" THEN
+    IF OLD."estado" <> 'BORRADOR'::"estado_consulta"
+       OR OLD."finalizada_en" IS NOT NULL
+       OR NEW."finalizada_en" IS NULL
+       OR (to_jsonb(NEW) - ARRAY['estado', 'finalizada_en', 'actualizado_en'])
+          IS DISTINCT FROM
+          (to_jsonb(OLD) - ARRAY['estado', 'finalizada_en', 'actualizado_en']) THEN
+      RAISE EXCEPTION 'La finalización solo puede cambiar estado y fecha de finalización';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "consultas_proteger_finalizadas"
+  BEFORE UPDATE OR DELETE ON "consultas"
+  FOR EACH ROW EXECUTE FUNCTION "proteger_consulta_finalizada"();
+
+-- Diagnósticos y extensiones solo se pueden modificar mientras la consulta
+-- padre siga en borrador. El bloqueo FOR UPDATE serializa escrituras clínicas
+-- frente a la operación concurrente de finalización.
+CREATE OR REPLACE FUNCTION "proteger_hijo_consulta_borrador"()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  consulta_id_objetivo UUID;
+  medico_id_objetivo UUID;
+  estado_padre "estado_consulta";
+BEGIN
+  IF TG_OP = 'UPDATE'
+     AND (NEW."consulta_id" IS DISTINCT FROM OLD."consulta_id"
+       OR NEW."medico_id" IS DISTINCT FROM OLD."medico_id") THEN
+    RAISE EXCEPTION 'No se permite reasignar un registro clínico a otra consulta';
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    consulta_id_objetivo := OLD."consulta_id";
+    medico_id_objetivo := OLD."medico_id";
+  ELSE
+    consulta_id_objetivo := NEW."consulta_id";
+    medico_id_objetivo := NEW."medico_id";
+  END IF;
+
+  SELECT "estado"
+    INTO estado_padre
+    FROM "consultas"
+   WHERE "id" = consulta_id_objetivo
+     AND "medico_id" = medico_id_objetivo
+   FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'No existe la consulta clínica asociada';
+  END IF;
+
+  IF estado_padre <> 'BORRADOR'::"estado_consulta" THEN
+    RAISE EXCEPTION 'No se pueden modificar diagnósticos ni extensiones de una consulta finalizada';
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "diagnosticos_proteger_consulta_borrador"
+  BEFORE INSERT OR UPDATE OR DELETE ON "diagnosticos_consulta"
+  FOR EACH ROW EXECUTE FUNCTION "proteger_hijo_consulta_borrador"();
+
+CREATE TRIGGER "urologia_proteger_consulta_borrador"
+  BEFORE INSERT OR UPDATE OR DELETE ON "consultas_urologia"
+  FOR EACH ROW EXECUTE FUNCTION "proteger_hijo_consulta_borrador"();
+
+CREATE TRIGGER "reumatologia_proteger_consulta_borrador"
+  BEFORE INSERT OR UPDATE OR DELETE ON "consultas_reumatologia"
+  FOR EACH ROW EXECUTE FUNCTION "proteger_hijo_consulta_borrador"();
+
+-- Las rectificaciones son adendas: solo se insertan sobre consultas finalizadas
+-- y no se editan ni eliminan después.
+CREATE OR REPLACE FUNCTION "proteger_rectificacion_consulta"()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  estado_padre "estado_consulta";
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    RAISE EXCEPTION 'Las rectificaciones clínicas son inmutables';
+  END IF;
+
+  SELECT "estado"
+    INTO estado_padre
+    FROM "consultas"
+   WHERE "id" = NEW."consulta_id"
+     AND "medico_id" = NEW."medico_id"
+   FOR UPDATE;
+
+  IF NOT FOUND OR estado_padre <> 'FINALIZADA'::"estado_consulta" THEN
+    RAISE EXCEPTION 'Solo se puede rectificar una consulta finalizada';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER "rectificaciones_proteger_inmutabilidad"
+  BEFORE INSERT OR UPDATE OR DELETE ON "rectificaciones_consulta"
+  FOR EACH ROW EXECUTE FUNCTION "proteger_rectificacion_consulta"();
+
+-- La auditoría es un registro append-only.
+CREATE OR REPLACE FUNCTION "impedir_mutacion_auditoria"()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'Los registros de auditoría no se modifican ni eliminan';
+END;
+$$;
+
+CREATE TRIGGER "auditoria_solo_insercion"
+  BEFORE UPDATE OR DELETE ON "auditoria"
+  FOR EACH ROW EXECUTE FUNCTION "impedir_mutacion_auditoria"();
