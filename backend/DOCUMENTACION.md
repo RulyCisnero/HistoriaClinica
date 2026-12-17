@@ -334,7 +334,7 @@ La separación no se resolverá ocultando pantallas en React. Se aplicará en se
 
 La autenticación prevista utilizará sesiones administradas por el backend y cookies seguras HttpOnly. Antes de producción también deberán completarse protección CSRF, configuración de CORS y dominios, expiración y revocación de sesiones, rate limiting, auditoría y pruebas de acceso cruzado.
 
-Los documentos se almacenarán en un servicio privado. El backend comprobará permisos antes de autorizar su descarga. El almacenamiento actual es local y privado; aún debe definirse e implementarse un proveedor persistente para despliegues, porque el disco local de muchos hostings es efímero. Supabase Storage no debe considerarse implementado.
+Los documentos se almacenan actualmente en un directorio local privado. El backend comprueba permisos antes de autorizar su descarga. El almacenamiento actual es local y privado; aún debe definirse e implementarse un proveedor persistente para despliegues, porque el disco local de muchos hostings es efímero. Supabase Storage no debe considerarse implementado.
 
 ## 10. Modelo de datos: identidad y acceso
 
@@ -383,7 +383,7 @@ Al cerrar sesión, el backend revocará la sesión y limpiará la cookie. La val
 - Las fechas de auditoría y sesión se guardan como instantes con zona horaria (`Timestamptz`). La interfaz las presentará en la zona `America/Argentina/Buenos_Aires`.
 - Las restricciones de unicidad de email son sensibles a mayúsculas en PostgreSQL con esta definición. Por eso el servicio debe normalizar el email antes de persistirlo; si se necesitara imponerlo también a nivel SQL, se agregaría un índice único sobre `lower(email)` mediante una migración SQL.
 - La estructura persistente se complementa con autenticación, sesiones, hashing y endpoints implementados en los módulos correspondientes.
-- El aislamiento por profesional se aplica en estas relaciones mediante una clave foránea compuesta desde antecedentes y coberturas hacia el par paciente/médico. Todavía faltan las entidades de agenda, consultas, documentos y auditoría. No se debe considerar terminada la seguridad por tener estas entidades.
+- El aislamiento por profesional se aplica en estas relaciones mediante una clave foránea compuesta desde antecedentes y coberturas hacia el par paciente/médico. Las entidades de agenda, consultas, documentos y auditoría ya están definidas. La seguridad debe verificarse además mediante pruebas de integración y restricciones de base de datos; la mera existencia de las relaciones no alcanza.
 
 
 ## 11. Modelo de datos: pacientes, antecedentes y coberturas

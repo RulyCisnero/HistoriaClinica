@@ -99,8 +99,14 @@ export async function crearConsulta(
 
   if (datos.coberturaId) {
     const cobertura = await baseDeDatos.coberturaMedica.findFirst({
-      where: { id: datos.coberturaId, medicoId, pacienteId: datos.pacienteId, activa: true, vigenteDesde: { lte: new Date() },
-        OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: new Date() } }] },
+      where: {
+        id: datos.coberturaId,
+        medicoId,
+        pacienteId: datos.pacienteId,
+        activa: true,
+        vigenteDesde: { lte: new Date() },
+        OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: new Date() } }],
+      },
       select: { id: true, prestador: true, plan: true, numeroAfiliado: true },
     });
     if (!cobertura) {
@@ -117,8 +123,14 @@ export async function crearConsulta(
 
     const cobertura = datos.coberturaId
       ? await transaccion.coberturaMedica.findFirst({
-          where: { id: datos.coberturaId, medicoId, pacienteId: datos.pacienteId, activa: true, vigenteDesde: { lte: new Date() },
-        OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: new Date() } }] },
+          where: {
+            id: datos.coberturaId,
+            medicoId,
+            pacienteId: datos.pacienteId,
+            activa: true,
+            vigenteDesde: { lte: new Date() },
+            OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: new Date() } }],
+          },
           select: { prestador: true, plan: true, numeroAfiliado: true },
         })
       : null;
