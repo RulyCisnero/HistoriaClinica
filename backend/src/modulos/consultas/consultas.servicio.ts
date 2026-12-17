@@ -72,35 +72,6 @@ export async function crearConsulta(
   especialidad: string,
   datos: DatosCrearConsulta,
 ) {
-  const paciente = await baseDeDatos.paciente.findFirst({
-    where: { id: datos.pacienteId, medicoId, estado: "ACTIVO" },
-    select: { id: true },
-  });
-  if (!paciente) {
-    throw new ErrorAplicacion("No se encontró un paciente activo en tu registro.", 404, "PACIENTE_NO_ENCONTRADO");
-  }
-
-  if (datos.turnoId) {
-    const turno = await baseDeDatos.turno.findFirst({
-      where: { id: datos.turnoId, medicoId, pacienteId: datos.pacienteId },
-      select: { id: true, estado: true },
-    });
-    if (!turno) {
-      throw new ErrorAplicacion("El turno no pertenece al paciente seleccionado.", 400, "TURNO_PACIENTE_INVALIDO");
-    }
-    if (
-      turno.estado !== EstadoTurno.PENDIENTE &&
-      turno.estado !== EstadoTurno.CONFIRMADO &&
-      turno.estado !== EstadoTurno.ATENDIDO
-    ) {
-      throw new ErrorAplicacion(
-        "No se puede iniciar una consulta desde un turno cancelado o ausente.",
-        409,
-        "TURNO_NO_ATENDIBLE",
-      );
-    }
-  }
-
   if (datos.coberturaId) {
     const cobertura = await baseDeDatos.coberturaMedica.findFirst({
       where: {
@@ -119,6 +90,40 @@ export async function crearConsulta(
   }
 
   return baseDeDatos.$transaction(async (transaccion) => {
+    const paciente = await transaccion.paciente.findFirst({
+      where: { id: datos.pacienteId, medicoId, estado: "ACTIVO" },
+      select: { id: true },
+    });
+    if (!paciente) {
+      throw new ErrorAplicacion("No se encontró un paciente activo en tu registro.", 404, "PACIENTE_NO_ENCONTRADO");
+    }
+
+    if (datos.turnoId) {
+      const turnosBloqueados = await transaccion.$queryRaw<Array<{ id: string; estado: EstadoTurno }>>`
+        SELECT "id", "estado"
+        FROM "turnos"
+        WHERE "id" = ${datos.turnoId}::uuid
+          AND "medico_id" = ${medicoId}::uuid
+          AND "paciente_id" = ${datos.pacienteId}::uuid
+        FOR UPDATE
+      `;
+      const turno = turnosBloqueados[0];
+      if (!turno) {
+        throw new ErrorAplicacion("El turno no pertenece al paciente seleccionado.", 400, "TURNO_PACIENTE_INVALIDO");
+      }
+      if (
+        turno.estado !== EstadoTurno.PENDIENTE &&
+        turno.estado !== EstadoTurno.CONFIRMADO &&
+        turno.estado !== EstadoTurno.ATENDIDO
+      ) {
+        throw new ErrorAplicacion(
+          "No se puede iniciar una consulta desde un turno cancelado o ausente.",
+          409,
+          "TURNO_NO_ATENDIBLE",
+        );
+      }
+    }
+
     const consultaPrevia = await transaccion.consulta.findFirst({
       where: { medicoId, pacienteId: datos.pacienteId },
       select: { id: true },
